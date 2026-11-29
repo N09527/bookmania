@@ -105,3 +105,24 @@ jobs:
           name: Bookmania-ios-unsigned
           path: ios/dist/Bookmania-unsigned.ipa
           if-no-files-found: error
+
+  extension-host:
+    name: Extension host (simulator)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache key of the embedded JVM
+        id: jvm
+        run: echo "key=$(.github/scripts/ios-embedded-jvm-key.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the embedded JVM (built by the iOS JVM workflow)
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ios/Vendor/oneechan-runtime/build/embedded
+          key: ${{ steps.jvm.outputs.key }}
+
+      - name: Start the extension host with the app's JVM shim
+        run: .github/scripts/ios-embedded-jvm-smoke.sh

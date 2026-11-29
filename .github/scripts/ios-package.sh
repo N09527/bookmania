@@ -16,6 +16,15 @@ if [ -n "$missing" ]; then
   exit 1
 fi
 
+# With the extension runtime's package (the iOS JVM workflow), the app must carry its java.home and host.
+if [ -f ios/Vendor/oneechan-runtime/build/embedded/bookmania-jvm.xcconfig ]; then
+  for f in ExtensionRuntime/jre/lib/modules ExtensionRuntime/jre/lib/oneechan-jvm.options \
+           ExtensionRuntime/host/oneechan-host.jar ExtensionRuntime/licenses/openjdk/LICENSE; do
+    [ -e "$app/$f" ] || { echo "::error title=App bundle::the extension runtime is incomplete: no $f"; exit 1; }
+  done
+  echo "::notice title=Extension runtime::in the app: $(du -sh "$app/ExtensionRuntime" | cut -f1); binary $(du -sh "$app/Bookmania" | cut -f1)"
+fi
+
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
 minos=$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$app/Info.plist")
