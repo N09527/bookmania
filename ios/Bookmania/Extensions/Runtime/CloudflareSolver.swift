@@ -17,7 +17,7 @@ final class CloudflareSolver {
     /// its timeout (NetworkPlatform.challengeWaitTimeoutMillis).
     static let timeout: TimeInterval = 100
 
-    enum Outcome {
+    enum Outcome: Sendable {
         case passed([HostCookie])
         case failed(String)
     }
