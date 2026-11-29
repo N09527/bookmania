@@ -14,6 +14,8 @@ Sideloadly 不是 Apple 的軟體；它的說明是第三方資料，步驟以�
 
 到存放庫的 [Releases](https://github.com/N09527/bookmania/releases)，在最新版本的「Assets」下載 `bookmania-v版本-ios-unsigned.ipa`（例如 `bookmania-v1.2.0-ios-unsigned.ipa`）。這些都是測試版，還沒有在實機上測試過。同一個版本也附上 Android 的 APK，以及各檔案的 SHA-256（`SHA256SUMS.txt`），可以用來核對下載的檔案（Mac：`shasum -a 256 檔名`；Windows：`certutil -hashfile 檔名 SHA256`）。
 
+1.4.0 起，IPA 含擴充來源的執行環境（App 內建的 Java 虛擬機）：IPA 約 80 MB，其中執行環境在 App 裡占 144 MB（建置時的檢查）。用法與實機上要確認的事見 [擴充來源的報告](../extensions-and-sync/extensions-report.md) 第 7 節。
+
 兩次發布之間的建置：每次推送改到 iOS 的程式時，「Actions」分頁 > 左側的「iOS」> 該次執行頁面下方的「Artifacts」也有 `Bookmania-ios-unsigned`（zip，解壓後是 `Bookmania-unsigned.ipa`）。要登入 GitHub 才能下載，檔案保存 90 天。一般請用 Releases 上的版本。
 
 ## 2. 用 Sideloadly 安裝
