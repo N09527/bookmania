@@ -46,7 +46,8 @@ class BrowseSourceItem(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    setMargins(4.dpToPx)
+                    // Bookmania: a little more space between the covers (was 4 dp).
+                    setMargins(6.dpToPx)
                 }
             }
             BrowseSourceGridHolder(composeView, adapter, listType == LibraryItem.LAYOUT_COMPACT_GRID, outlineOnCovers.get())

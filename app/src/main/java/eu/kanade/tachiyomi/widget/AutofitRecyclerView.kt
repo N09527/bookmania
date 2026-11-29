@@ -2,6 +2,9 @@ package eu.kanade.tachiyomi.widget
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import androidx.core.content.edit
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.core.view.doOnNextLayout
@@ -53,6 +56,68 @@ class AutofitRecyclerView @JvmOverloads constructor(context: Context, attrs: Att
 
     init {
         layoutManager = manager
+    }
+
+    /**
+     * Pinching the grid (Bookmania): spreading the fingers makes the covers larger and pinching makes them smaller,
+     * a step of the grid size setting at a time (GridSizeSteps); this gets +1 or -1 for each step. While two fingers
+     * pinch, the list does not scroll and no item is pressed. Null: no pinching (lists).
+     */
+    var onPinchStep: ((Int) -> Unit)? = null
+
+    /** True from the moment two fingers start pinching until the last finger is up. */
+    var isPinching = false
+        private set
+
+    private var pinchScale = 1f
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                pinchScale = 1f
+                return onPinchStep != null
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                pinchScale *= detector.scaleFactor
+                val direction = when {
+                    pinchScale >= GridSizeSteps.PINCH_RATIO -> 1
+                    pinchScale <= 1f / GridSizeSteps.PINCH_RATIO -> -1
+                    else -> 0
+                }
+                if (direction != 0) {
+                    pinchScale = 1f
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onPinchStep?.invoke(direction)
+                }
+                return true
+            }
+        },
+    ).apply {
+        // Only two fingers: a double tap and drag (quick scale) stays a tap and a scroll.
+        isQuickScaleEnabled = false
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (onPinchStep == null && !isPinching) return super.dispatchTouchEvent(ev)
+        scaleDetector.onTouchEvent(ev)
+        if (scaleDetector.isInProgress && !isPinching) {
+            isPinching = true
+            // The scroll or press that the first finger started ends here, and the views around the grid
+            // (pull to refresh, sheets) leave the rest of the gesture to it.
+            val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+            parent?.requestDisallowInterceptTouchEvent(true)
+        }
+        if (isPinching) {
+            // The rest of the gesture, until the last finger is up, belongs to the pinch.
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                isPinching = false
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     var managerSpanCount: Int

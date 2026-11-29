@@ -73,6 +73,7 @@ import eu.kanade.tachiyomi.util.view.snack
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import eu.kanade.tachiyomi.widget.AutofitRecyclerView
 import eu.kanade.tachiyomi.widget.EmptyView
+import eu.kanade.tachiyomi.widget.GridSizeSteps
 import eu.kanade.tachiyomi.widget.LinearLayoutManagerAccurateOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -273,6 +274,13 @@ open class BrowseSourceController(bundle: Bundle) :
         } else {
             (binding.catalogueView.inflate(R.layout.manga_recycler_autofit) as AutofitRecyclerView).apply {
                 setGridSize(preferences)
+                // Pinching the covers: the grid size setting (shared with the library), a step at a time.
+                onPinchStep = { direction ->
+                    GridSizeSteps.next(preferences.gridSize().get(), direction)?.let {
+                        preferences.gridSize().set(it)
+                        setGridSize(preferences)
+                    }
+                }
 
                 (layoutManager as androidx.recyclerview.widget.GridLayoutManager).spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
                     override fun getSpanSize(position: Int): Int {

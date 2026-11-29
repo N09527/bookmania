@@ -130,6 +130,7 @@ import eu.kanade.tachiyomi.util.view.snack
 import eu.kanade.tachiyomi.util.view.text
 import eu.kanade.tachiyomi.util.view.withFadeTransaction
 import eu.kanade.tachiyomi.widget.EmptyView
+import eu.kanade.tachiyomi.widget.GridSizeSteps
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -596,6 +597,11 @@ open class LibraryController(
         binding.libraryGridRecycler.recycler.addOnScrollListener(scrollListener)
 
         binding.swipeRefresh.setStyle()
+        // Bookmania: pinching the covers is not a pull to refresh. (Its child is a FrameLayout, so this is where the
+        // swipe refresh asks whether the list is at the top; the grid itself tells it while it scrolls.)
+        binding.swipeRefresh.setOnChildScrollUpCallback { _, child ->
+            binding.libraryGridRecycler.recycler.isPinching || child?.canScrollVertically(-1) == true
+        }
 
         binding.recyclerCover.setOnClickListener {
             showCategories(false)
@@ -828,8 +834,22 @@ open class LibraryController(
         }
     }
 
+    /** A second finger touched the grid: a pinch of the covers, not a swipe between categories (Bookmania). */
+    private var pinchGesture = false
+
     fun handleGeneralEvent(event: MotionEvent) {
         if (presenter.showAllCategories) return
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) pinchGesture = false
+        if (!pinchGesture && event.pointerCount > 1 && binding.libraryGridRecycler.recycler.onPinchStep != null) {
+            pinchGesture = true
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            catGestureDetector?.onTouchEvent(cancel)
+            cancel.recycle()
+            if (binding.libraryGridRecycler.recycler.translationX != 0f) {
+                binding.libraryGridRecycler.recycler.animate().setDuration(150L).translationX(0f).start()
+            }
+        }
+        if (pinchGesture) return
         if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
             val result = catGestureDetector?.onTouchEvent(event) ?: false
             if (!result && binding.libraryGridRecycler.recycler.translationX != 0f) {
@@ -997,12 +1017,17 @@ open class LibraryController(
             useStaggered(preferences, uiPreferences)
             if (libraryLayout == LibraryItem.LAYOUT_LIST) {
                 spanCount = 1
+                onPinchStep = null
                 updatePaddingRelative(
                     start = 0,
                     end = 0,
                 )
             } else {
                 setGridSize(preferences)
+                // Pinching the covers: the grid size setting, a step at a time (the flow below lays it out again).
+                onPinchStep = { direction ->
+                    GridSizeSteps.next(preferences.gridSize().get(), direction)?.let { preferences.gridSize().set(it) }
+                }
                 updatePaddingRelative(
                     start = 5.dpToPx,
                     end = 5.dpToPx,

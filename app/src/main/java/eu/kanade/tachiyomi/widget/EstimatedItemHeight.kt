@@ -53,7 +53,7 @@ object EstimatedItemHeight {
             R.layout.chapters_item -> 60.dpToPx
             R.layout.manga_header_item -> 500.dpToPx
             R.layout.chapter_header_item -> 47.dpToPx
-            R.layout.manga_grid_item -> 222.dpToPx
+            R.layout.manga_grid_item -> 226.dpToPx
             R.layout.manga_list_item -> 52.dpToPx
             else -> 0
         }
