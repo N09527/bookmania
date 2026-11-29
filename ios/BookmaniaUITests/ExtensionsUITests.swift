@@ -77,6 +77,21 @@ final class ExtensionsUITests: XCTestCase {
         require(element(app, containing: "Bookmania Test Two").exists, "the popular list is incomplete", app)
         step("popular listed")
 
+        // Two fingers resize the grid: spreading them snaps to wider covers (fewer in a row), closing them to
+        // narrower ones. The setting is the library's too.
+        let firstCell = button(app, containing: "Bookmania Test One")
+        let atFirst = firstCell.frame.width
+        app.scrollViews.firstMatch.pinch(withScale: 2, velocity: 1)
+        require(waitUntil(15) { firstCell.frame.width > atFirst * 1.2 },
+                "spreading two fingers did not widen the covers (\(atFirst) -> \(firstCell.frame.width))", app)
+        step("spread: \(Int(atFirst)) -> \(Int(firstCell.frame.width)) pt")
+        let spread = firstCell.frame.width
+        app.scrollViews.firstMatch.pinch(withScale: 0.5, velocity: -1)
+        require(waitUntil(15) { firstCell.frame.width < spread * 0.85 },
+                "closing two fingers did not narrow the covers (\(spread) -> \(firstCell.frame.width))", app)
+        step("closed: \(Int(spread)) -> \(Int(firstCell.frame.width)) pt")
+        let sourceWidth = firstCell.frame.width
+
         // E-3: the source's settings. The test source's switch lists only the first popular work: the source takes the
         // change, and the listing loads again when the settings close.
         app.buttons["Listing"].tap()
@@ -147,10 +162,35 @@ final class ExtensionsUITests: XCTestCase {
         app.tabBars.buttons["Library"].tap()
         require(element(app, containing: "Third Test Work").waitForExistence(timeout: 30), "the library does not list the work", app)
         step("in the library")
+
+        // The library's grid has the size the source's pinch left, and two fingers resize it too.
+        let libraryCell = button(app, containing: "Third Test Work")
+        let inLibrary = libraryCell.frame.width
+        require(abs(inLibrary - sourceWidth) < 30,
+                "the library's covers are not the size the source's pinch left (\(inLibrary), \(sourceWidth))", app)
+        app.scrollViews.firstMatch.pinch(withScale: 2, velocity: 1)
+        require(waitUntil(15) { libraryCell.frame.width > inLibrary * 1.2 },
+                "spreading two fingers did not widen the library's covers (\(inLibrary) -> \(libraryCell.frame.width))", app)
+        step("library spread: \(Int(inLibrary)) -> \(Int(libraryCell.frame.width)) pt")
         app.tabBars.buttons["Recents"].tap()
         require(element(app, containing: "Chapter 1").waitForExistence(timeout: 30), "Recents does not list the chapter read", app)
         step("in Recents")
         report(app)
+    }
+
+    /// The first button whose label contains `text`: a grid's cell (its frame is the cell's).
+    private func button(_ app: XCUIApplication, containing text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Checks `condition` every half second until it holds or `timeout` seconds pass.
+    private func waitUntil(_ timeout: TimeInterval, _ condition: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        return condition()
     }
 
     /// The first element whose label contains `text` (a Toggle's or a row's texts are often one element).

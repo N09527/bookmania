@@ -103,6 +103,7 @@ public final class LibraryPreferences: @unchecked Sendable {
         public static let layout = "pref_display_library_layout"
         public static let unreadBadge = "unread_badge_type"
         public static let collapsedCategories = "collapsed_categories"
+        public static let gridSize = GridSize.key
     }
 
     public static let types: [String: ReaderPreferences.PreferenceType] = [
@@ -152,6 +153,13 @@ public final class LibraryPreferences: @unchecked Sendable {
     public var unreadBadge: Int {
         get { store.string(Keys.unreadBadge).flatMap { Int($0) }.flatMap { (0 ... 2).contains($0) ? $0 : nil } ?? 2 }
         set { store.set(Keys.unreadBadge, String(newValue)) }
+    }
+
+    /// The size of the covers in the grids (GridSize): -0.5 ... 3, default 1. Not in the backups or the sync, which
+    /// carry no float preferences (Android keeps it as one).
+    public var gridSize: Float {
+        get { store.string(Keys.gridSize).flatMap { Float($0) }.map { min(max($0, -0.5), 3) } ?? GridSize.defaultValue }
+        set { store.set(Keys.gridSize, String(min(max(newValue, -0.5), 3))) }
     }
 
     /// Ids of collapsed category sections (Android stores them as a string set; here comma separated).

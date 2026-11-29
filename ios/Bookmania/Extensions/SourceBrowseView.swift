@@ -95,11 +95,10 @@ struct SourceBrowseView: View {
         _settings = StateObject(wrappedValue: SourcePreferencesModel(source: source))
     }
 
-    private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12)]
-
     var body: some View {
-        ScrollView {
-            LazyVGrid(columns: columns, spacing: 16) {
+        // Pinching the covers resizes the grid (CoverGridScrollView; the same setting as the library's).
+        CoverGridScrollView { columns in
+            LazyVGrid(columns: columns, spacing: CoverGrid.rowSpacing) {
                 ForEach(model.works) { work in
                     NavigationLink {
                         OnlineWorkView(sourceId: model.source.id, sourceName: model.source.name, work: work)

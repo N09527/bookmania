@@ -95,12 +95,13 @@ struct LibraryView: View {
             }
             .listStyle(.plain)
         } else {
-            ScrollView {
+            // Pinching the covers resizes the grid (CoverGridScrollView), as in the sources.
+            CoverGridScrollView { columns in
                 LazyVStack(alignment: .leading, spacing: 12, pinnedViews: []) {
                     ForEach(sections) { section in
                         if showHeaders(sections) { header(section).padding(.horizontal) }
                         if !collapsed.contains(section.id) {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 16)], spacing: 20) {
+                            LazyVGrid(columns: columns, spacing: CoverGrid.rowSpacing) {
                                 ForEach(section.items) { item in
                                     NavigationLink(value: item.work) {
                                         WorkGridCell(item: item, layout: layout, badge: badge)
