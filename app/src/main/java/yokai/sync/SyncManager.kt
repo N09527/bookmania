@@ -30,6 +30,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import yokai.core.sync.DeviceInfo
 import yokai.core.sync.OkHttpTransport
+import yokai.core.sync.ReadifyBridge
 import yokai.core.sync.SyncEngine
 import yokai.core.sync.SyncException
 import yokai.core.sync.SyncIds
@@ -114,15 +115,50 @@ class SyncManager(private val app: Application) {
         mutex.withLock {
             val engine = engine() ?: return@withLock null
             val works = Injekt.get<MangaRepository>().getFavorites().map { SyncIds.workKey(it.source, it.url) }
-            record { applying { engine.syncLibrary(works) } }
+            record { applying { engine.syncLibrary(works) } }.also { exchangeWithReadify(works) }
         }
     }
 
     suspend fun syncWork(work: String, push: Boolean): SyncEngine.WorkResult? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val engine = engine() ?: return@withLock null
-            record { applying { engine.syncWork(work, push) } }
+            record { applying { engine.syncWork(work, push) } }.also { exchangeWithReadify(listOf(work)) }
         }
+    }
+
+    private fun readify(): ReadifyBridge? {
+        if (!isConfigured() || !prefs.readifyEnabled().get()) return null
+        val url = prefs.serverUrl().get().trim()
+        val password = SyncSecrets.decrypt(prefs.passwordCipher().get()) ?: ""
+        val folder = prefs.readifyFolder().get().split('/').map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf("Readify") }
+        val dav = WebDavClient(url, prefs.user().get(), password, OkHttpTransport(client))
+        return ReadifyBridge(dav, folder, adapter, adapter, { work, path -> adapter.readifyText(work, path) }, adapter.readifyStore)
+    }
+
+    /**
+     * The exchange with Readify's sync file for the local source works among [works] (readify.md), after the sync's
+     * own; its outcome is kept for the settings screen. A failure does not fail the sync.
+     */
+    private fun exchangeWithReadify(works: Collection<String>) {
+        val local = works.filter { SyncIds.localFolder(it) != null }
+        if (local.isEmpty()) return
+        val bridge = readify() ?: return
+        val now = System.currentTimeMillis()
+        try {
+            val result = applying { bridge.sync(local) }
+            prefs.lastReadify().set(
+                if (result.found) "$now|ok|${result.matched}|${result.toBookmania.size}|${result.toReadify.size}" else "$now|missing",
+            )
+        } catch (e: Exception) {
+            Logger.w(e) { "The exchange with Readify failed" }
+            prefs.lastReadify().set("$now|error|${(e as? SyncException)?.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    /** Another Readify folder: its books are paired again. */
+    fun resetReadify() {
+        adapter.resetReadify()
+        prefs.lastReadify().set("")
     }
 
     /**
@@ -198,6 +234,7 @@ class SyncManager(private val app: Application) {
         prefs.lastError().set("")
         prefs.lastConflicts().set(emptySet())
         prefs.lastFileProblems().set(emptySet())
+        prefs.lastReadify().set("")
     }
 
     /** Schedules a library sync after the library or a synced setting changes (not after the sync's own writes). */

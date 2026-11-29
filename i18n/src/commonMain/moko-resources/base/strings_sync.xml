@@ -25,4 +25,11 @@
     <string name="sync_conflicts">Different from the file on the server (left as they are): %s</string>
     <string name="sync_file_problems">Book files not moved: %1$d (%2$s)</string>
     <string name="sync_info">Synced: the library and its categories, read state, bookmarks, reading positions, history, and the reading and library settings. A book takes the newest progress when it opens and sends its progress when it is left.</string>
+    <string name="sync_readify">Exchange reading progress with Readify</string>
+    <string name="sync_readify_summary">For the books both apps have: read state, progress and comic pages; text positions are approximate</string>
+    <string name="sync_readify_folder">Readify folder</string>
+    <string name="sync_readify_last">Last exchange with Readify %1$s: %2$d books paired, %3$d taken, %4$d sent</string>
+    <string name="sync_readify_missing">No sync_state.json in the Readify folder (%s)</string>
+    <string name="sync_readify_error">The exchange with Readify failed (%1$s): %2$s</string>
+    <string name="sync_readify_info">Readify's folder is below this server's address, as in Readify's WebDAV settings. Books are only updated, never added or deleted. Readify writes its file without checking whether someone else just changed it: when both apps sync at the same moment, one side's progress can be lost.</string>
 </resources>

@@ -457,7 +457,7 @@ class ReadifyBridge(
             Kind.COMIC -> {
                 val pages = pages(local)
                 val page = if (pages != null) record.lastPageIndex.coerceAtMost(pages - 1) else record.lastPageIndex
-                val left = if (pages != null) pages - 1 - page else 0
+                val left = if (pages != null) pages - page else 0
                 ChapterChange(progress = ProgressChange(record.isRead, page, left), history = history)
             }
             Kind.EPUB, Kind.PERCENT -> {
@@ -526,7 +526,10 @@ class ReadifyBridge(
 
         private fun started(local: ChapterValue) = local.read || local.page > 0 || local.locator != null || local.lastRead > 0
 
-        /** A comic's pages, when the chapter has a page or pages left. */
-        private fun pages(local: ChapterValue) = if (local.page > 0 || local.left > 0) local.page + local.left + 1 else null
+        /**
+         * A comic's pages, when the chapter has a page or pages left: the reader keeps the pages left as the pages less
+         * the page's index (ReaderViewModel: 1 on the last page).
+         */
+        private fun pages(local: ChapterValue) = if (local.page > 0 || local.left > 0) local.page + local.left else null
     }
 }

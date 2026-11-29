@@ -220,7 +220,7 @@ class ReadifyBridgeTest {
         // The EPUB was read in Readify after here; the comic was read here after Readify.
         val s = Setup(
             epubValue = ChapterValue(page = 3, left = 40, lastRead = 1764000000000, duration = 77),
-            comicValue = ChapterValue(page = 6, left = 3, lastRead = 1764500000000),
+            comicValue = ChapterValue(page = 6, left = 4, lastRead = 1764500000000),
         )
         val result = s.sync()
         assertTrue(result.found)
@@ -336,6 +336,7 @@ class ReadifyBridgeTest {
         assertEquals(setOf(comic, epub), result.toBookmania.toSet())
         assertEquals(emptyList<String>(), result.toReadify)
         assertEquals(8, s.device.chapter(comics, comic)!!.page)
+        assertEquals(1, s.device.chapter(comics, comic)!!.left) // the last of 9 pages: 1 left, as the reader keeps it
         assertEquals(1764550000000, s.device.chapter(comics, comic)!!.lastRead)
         assertEquals(8, s.book(1)["lastPageIndex"]!!.jsonPrimitive.int)
         // One PUT, refused (412); the second run had nothing to write.

@@ -63,6 +63,9 @@ object SettingsSyncScreen : ComposableSettings() {
         val error by prefs.lastError().collectAsState()
         val conflicts by prefs.lastConflicts().collectAsState()
         val fileProblems by prefs.lastFileProblems().collectAsState()
+        val readifyEnabled by prefs.readifyEnabled().collectAsState()
+        val readifyFolder by prefs.readifyFolder().collectAsState()
+        val readifyLast by prefs.lastReadify().collectAsState()
 
         val status = buildList {
             if (error.isNotBlank()) {
@@ -75,6 +78,20 @@ object SettingsSyncScreen : ComposableSettings() {
                 add(stringResource(MR.strings.sync_file_problems, fileProblems.size, fileProblems.sorted().first()))
             }
         }.joinToString("\n")
+
+        // The last exchange with Readify ("<time>|ok|<paired>|<taken>|<sent>", "<time>|missing", "<time>|error|<message>").
+        val readifyParts = readifyLast.split('|')
+        val readifyTime = readifyParts.getOrNull(0)?.toLongOrNull()?.let { relativeTimeSpanString(it) }
+        val readifyStatus = when (readifyParts.getOrNull(1)) {
+            "ok" -> stringResource(
+                MR.strings.sync_readify_last, readifyTime ?: "",
+                readifyParts.getOrNull(2)?.toIntOrNull() ?: 0, readifyParts.getOrNull(3)?.toIntOrNull() ?: 0,
+                readifyParts.getOrNull(4)?.toIntOrNull() ?: 0,
+            )
+            "missing" -> stringResource(MR.strings.sync_readify_missing, readifyFolder)
+            "error" -> stringResource(MR.strings.sync_readify_error, readifyTime ?: "", readifyParts.drop(2).joinToString("|"))
+            else -> stringResource(MR.strings.sync_readify_summary)
+        }
 
         return persistentListOf(
             Preference.PreferenceItem.TextPreference(
@@ -106,6 +123,23 @@ object SettingsSyncScreen : ComposableSettings() {
                 },
             ),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.sync_info)),
+            Preference.PreferenceItem.SwitchPreference(
+                pref = prefs.readifyEnabled(),
+                title = stringResource(MR.strings.sync_readify),
+                subtitle = readifyStatus,
+                enabled = url.isNotBlank(),
+            ),
+            Preference.PreferenceItem.EditTextPreference(
+                pref = prefs.readifyFolder(),
+                title = stringResource(MR.strings.sync_readify_folder),
+                enabled = readifyEnabled && url.isNotBlank(),
+                onValueChanged = { folder ->
+                    // Another folder is another file: its books are paired again.
+                    if (folder.trim() != readifyFolder.trim()) manager.resetReadify()
+                    true
+                },
+            ),
+            Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.sync_readify_info)),
         )
     }
 }

@@ -26,6 +26,9 @@ import yokai.core.sync.LibraryChanges
 import yokai.core.sync.LibrarySnapshot
 import yokai.core.sync.ProgressChanges
 import yokai.core.sync.ProgressSnapshot
+import yokai.core.sync.ReadifyBaseline
+import yokai.core.sync.ReadifyBaselineStore
+import yokai.core.sync.ReadifyText
 import yokai.core.sync.SettingValue
 import yokai.core.sync.SyncAdapter
 import yokai.core.sync.SyncBaseline
@@ -41,6 +44,8 @@ import yokai.domain.chapter.models.ChapterUpdate
 import yokai.domain.history.HistoryRepository
 import yokai.domain.manga.MangaRepository
 import yokai.domain.manga.models.MangaUpdate
+import yokai.core.ebook.BookStats
+import yokai.ebook.LocalEbooks
 import yokai.ebook.data.EbookDatabase
 import yokai.ebook.data.EbookLocator
 import yokai.ebook.data.PositionStore
@@ -268,6 +273,28 @@ class AndroidSyncAdapter(
     fun reset() {
         dir.deleteRecursively()
         baseline = null
+    }
+
+    /** What the exchange with Readify agreed on, kept with the sync's own baselines (so [reset] clears it too). */
+    val readifyStore = object : ReadifyBaselineStore {
+        private val file get() = File(dir, "readify.json")
+
+        override fun load() = read<ReadifyBaseline>(file) ?: ReadifyBaseline()
+
+        override fun save(baseline: ReadifyBaseline) = write(file, SyncJson.encodeToString(baseline))
+    }
+
+    /** Forgets the pairs with Readify's books (another Readify folder). */
+    fun resetReadify() {
+        File(dir, "readify.json").delete()
+    }
+
+    /** A local text book's spine and character counts, for Readify's positions; null when it cannot be opened. */
+    fun readifyText(work: String, path: String): ReadifyText? {
+        val file = resolve(work, path) ?: return null
+        return runCatching {
+            LocalEbooks.open(file, context).use { pub -> ReadifyText(pub.spine.map { it.href }, BookStats.charCounts(pub).toList()) }
+        }.getOrNull()
     }
 
     // endregion
