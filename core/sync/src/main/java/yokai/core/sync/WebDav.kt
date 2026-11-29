@@ -194,6 +194,26 @@ class WebDavClient(
     fun putJson(path: List<String>, json: String) =
         put(path, HttpBody.bytes("application/json; charset=utf-8", json.toByteArray(Charsets.UTF_8)))
 
+    /** The file and its ETag (null when the server sent none), or null when it does not exist. */
+    fun getTagged(path: List<String>): Pair<ByteArray, String?>? {
+        val r = send("GET", path, collection = false)
+        if (r.status == 404) return null
+        if (r.status !in 200..299) fail("GET", path, r)
+        return r.body to r.headers["etag"]
+    }
+
+    /**
+     * Writes the file only while its ETag is still [etag] (If-Match; without one, whatever is there is replaced):
+     * false when it changed in between (412).
+     */
+    fun putIfMatch(path: List<String>, body: HttpBody, etag: String?): Boolean {
+        val headers = if (etag != null) mapOf("If-Match" to etag) else emptyMap()
+        val r = send("PUT", path, collection = false, headers = headers, body = body)
+        if (r.status == 412) return false
+        if (r.status !in 200..299) fail("PUT", path, r)
+        return true
+    }
+
     companion object {
         const val DAV = "DAV:"
 

@@ -272,6 +272,23 @@ public struct WebDAVClient: Sendable {
         try await put(path, .data(Data(json.utf8), contentType: "application/json; charset=utf-8"))
     }
 
+    /// The file and its ETag (nil when the server sent none), or nil when it does not exist.
+    public func getTagged(_ path: [String]) async throws -> (data: Data, etag: String?)? {
+        let r = try await send("GET", path, collection: false)
+        if r.status == 404 { return nil }
+        if !(200 ..< 300).contains(r.status) { throw fail("GET", path, r) }
+        return (r.body, r.headers["etag"])
+    }
+
+    /// Writes the file only while its ETag is still `etag` (If-Match; without one, whatever is there is replaced):
+    /// false when it changed in between (412).
+    public func putIfMatch(_ path: [String], _ body: HTTPBody, etag: String?) async throws -> Bool {
+        let r = try await send("PUT", path, collection: false, headers: etag.map { ["If-Match": $0] } ?? [:], body: body)
+        if r.status == 412 { return false }
+        if !(200 ..< 300).contains(r.status) { throw fail("PUT", path, r) }
+        return true
+    }
+
     // MARK: Encoding and listings
 
     private static let propfind = """

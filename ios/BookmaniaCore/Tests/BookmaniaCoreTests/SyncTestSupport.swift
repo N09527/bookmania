@@ -18,6 +18,17 @@ final class InMemoryWebDAV: HTTPTransport, @unchecked Sendable {
     var files: [String: Data] = [:]
     var requests: [String] = []
     var offline = false
+    /// The If-Match header of each PUT (nil: none).
+    var ifMatches: [String?] = []
+    /// Runs before a PUT is handled, with its path (another client writing in between).
+    var beforePut: ((String) -> Void)?
+    /// Leaves the ETag out of responses (servers without one).
+    var sendsETags = true
+
+    /// A file's ETag: its size and a checksum of its bytes.
+    func etag(_ path: String) -> String? {
+        files[path].map { data in "\"\(data.count)-\(data.reduce(UInt64(0)) { ($0 &* 31) &+ UInt64($1) })\"" }
+    }
 
     init(base: String = "https://dav.example/remote/", user: String = "reader", password: String = "secret", prefix: String = "d", fullURLHrefs: Bool = false, encodeHrefs: Bool = true) {
         self.base = base
@@ -60,12 +71,15 @@ final class InMemoryWebDAV: HTTPTransport, @unchecked Sendable {
         case "PUT":
             if collections.contains(path) { return HTTPResponse(status: 405) }
             if !collections.contains(parent) { return HTTPResponse(status: 409) }
+            ifMatches.append(request.headers["If-Match"])
+            beforePut?(path)
+            if let tag = request.headers["If-Match"], tag != etag(path) { return HTTPResponse(status: 412) }
             let existed = files[path] != nil
             files[path] = body(request.body)
             return HTTPResponse(status: existed ? 204 : 201)
         case "GET":
             guard let data = files[path] else { return HTTPResponse(status: 404) }
-            return HTTPResponse(status: 200, body: data)
+            return HTTPResponse(status: 200, headers: sendsETags ? ["etag": etag(path)!] : [:], body: data)
         case "PROPFIND":
             if collections.contains(path) { return multistatus(path, children(path)) }
             if files[path] != nil { return multistatus(path, [], selfIsFile: true) }

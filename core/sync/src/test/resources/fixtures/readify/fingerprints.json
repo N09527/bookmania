@@ -1,0 +1,33 @@
+{
+  "about": "Readify's contentHash (AppRepository.computeFastFingerprint) of files whose byte i is (i * 31 + 7) % 256, computed with Python's hashlib from the same steps.",
+  "cases": [
+    {
+      "length": 0,
+      "hash": "5feceb66ffc86f38d952786c"
+    },
+    {
+      "length": 1,
+      "hash": "96c625c697713722aa513217"
+    },
+    {
+      "length": 1000,
+      "hash": "7baa214ff1803377485d99f5"
+    },
+    {
+      "length": 65536,
+      "hash": "5e7395df5224709adabe071c"
+    },
+    {
+      "length": 65537,
+      "hash": "781254de8ddbe151d498cfec"
+    },
+    {
+      "length": 131072,
+      "hash": "7e463b6e5b059a203b2e862e"
+    },
+    {
+      "length": 200000,
+      "hash": "9cd42e1c4bb0f6866b2fd78c"
+    }
+  ]
+}

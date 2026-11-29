@@ -24,6 +24,14 @@ class InMemoryWebDav(
     val requests = mutableListOf<String>()
     var offline = false
 
+    /** The If-Match header of each PUT (null: none). */
+    val ifMatches = mutableListOf<String?>()
+
+    /** Runs before a PUT is handled, with its path (another client writing in between). */
+    var beforePut: ((String) -> Unit)? = null
+
+    fun etag(path: String) = files[path]?.let { "\"${it.contentHashCode()}\"" }
+
     fun text(path: String) = files[path]?.decodeToString()
 
     override fun execute(request: HttpRequest, sink: ((InputStream) -> Unit)?): HttpResponse {
@@ -46,6 +54,11 @@ class InMemoryWebDav(
             "PUT" -> when {
                 path in collections -> response(405)
                 parent !in collections -> response(409)
+                run {
+                    ifMatches += request.headers["If-Match"]
+                    beforePut?.invoke(path)
+                    request.headers["If-Match"]?.let { it != etag(path) } ?: false
+                } -> response(412)
                 else -> {
                     val out = ByteArrayOutputStream()
                     request.body!!.writeTo(out)
@@ -60,7 +73,7 @@ class InMemoryWebDav(
                     sink(ByteArrayInputStream(bytes))
                     response(200)
                 } else {
-                    HttpResponse(200, mapOf("etag" to "\"${bytes.contentHashCode()}\""), bytes)
+                    HttpResponse(200, mapOf("etag" to etag(path)!!), bytes)
                 }
             }
             "PROPFIND" -> when {
