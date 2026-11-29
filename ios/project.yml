@@ -90,12 +90,31 @@ targets:
         ENABLE_USER_SCRIPT_SANDBOXING: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
+  # UI tests in the simulator (.github/scripts/ios-ui-test.sh); not part of the app's build.
+  BookmaniaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: BookmaniaUITests
+    dependencies:
+      - target: Bookmania
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.n09527.bookmania.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Bookmania
+        CODE_SIGN_STYLE: Automatic
 schemes:
   Bookmania:
     build:
       targets:
         Bookmania: all
+        BookmaniaUITests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - BookmaniaUITests
     archive:
       config: Release
