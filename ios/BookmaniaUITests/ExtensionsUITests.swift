@@ -76,6 +76,27 @@ final class ExtensionsUITests: XCTestCase {
         require(element(app, containing: "Bookmania Test One").waitForExistence(timeout: 120), "the popular list did not load", app)
         require(element(app, containing: "Bookmania Test Two").exists, "the popular list is incomplete", app)
         step("popular listed")
+
+        // E-3: the source's settings. The test source's switch lists only the first popular work: the source takes the
+        // change, and the listing loads again when the settings close.
+        app.buttons["Listing"].tap()
+        let settings = app.buttons["Settings"]
+        require(settings.waitForExistence(timeout: 10), "no Settings in the source's menu", app)
+        settings.tap()
+        let firstOnly = app.switches.firstMatch
+        require(firstOnly.waitForExistence(timeout: 120), "the source's settings did not load", app)
+        require((firstOnly.value as? String) == "0", "the setting is not off at first", app)
+        // The switch itself, at the row's end (a tap on the label does not change it).
+        firstOnly.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: firstOnly)
+        require(XCTWaiter().wait(for: [on], timeout: 60) == .completed, "the setting did not change", app)
+        app.buttons["Done"].tap()
+        let twoGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                object: element(app, containing: "Bookmania Test Two"))
+        require(XCTWaiter().wait(for: [twoGone], timeout: 120) == .completed, "the setting did not change the popular list", app)
+        require(element(app, containing: "Bookmania Test One").waitForExistence(timeout: 30), "the popular list lost its first work", app)
+        step("setting changed the listing")
+
         let search = app.searchFields.firstMatch
         require(search.waitForExistence(timeout: 10), "no search field", app)
         search.tap()
@@ -90,6 +111,13 @@ final class ExtensionsUITests: XCTestCase {
         let chapter = element(app, containing: "Chapter 1")
         require(chapter.waitForExistence(timeout: 60), "the chapters did not load", app)
         step("details and chapters")
+
+        // E-5: in the library (there are no categories, so it is added at once).
+        let add = app.buttons["Add to library"]
+        require(add.waitForExistence(timeout: 10), "no Add to library button", app)
+        add.tap()
+        require(app.buttons["In library"].waitForExistence(timeout: 10), "the work was not added to the library", app)
+        step("added to the library")
         chapter.tap()
         let indicator = app.staticTexts["online_reader_page"]
         require(indicator.waitForExistence(timeout: 120), "the reader shows no pages", app)
@@ -103,6 +131,19 @@ final class ExtensionsUITests: XCTestCase {
         let second = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "2 / 3"), object: indicator)
         require(XCTWaiter().wait(for: [second], timeout: 30) == .completed, "swiping did not turn to page 2", app)
         step("page 2 shown")
+
+        // E-5: the reader keeps the page; the library lists the work, and Recents the chapter read.
+        let close = app.buttons["Close"]
+        require(close.waitForExistence(timeout: 10), "no Close button in the reader", app)
+        close.tap()
+        require(element(app, containing: "Page 2").waitForExistence(timeout: 30), "the chapter does not show the page reached", app)
+        step("page kept")
+        app.tabBars.buttons["Library"].tap()
+        require(element(app, containing: "Third Test Work").waitForExistence(timeout: 30), "the library does not list the work", app)
+        step("in the library")
+        app.tabBars.buttons["Recents"].tap()
+        require(element(app, containing: "Chapter 1").waitForExistence(timeout: 30), "Recents does not list the chapter read", app)
+        step("in Recents")
         report(app)
     }
 

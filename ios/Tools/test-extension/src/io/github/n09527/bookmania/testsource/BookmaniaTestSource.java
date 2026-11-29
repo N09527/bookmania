@@ -1,5 +1,8 @@
 package io.github.n09527.bookmania.testsource;
 
+import androidx.preference.PreferenceScreen;
+import androidx.preference.SwitchPreferenceCompat;
+import eu.kanade.tachiyomi.source.ConfigurableSource;
 import eu.kanade.tachiyomi.source.model.FilterList;
 import eu.kanade.tachiyomi.source.model.MangasPage;
 import eu.kanade.tachiyomi.source.model.Page;
@@ -28,9 +31,23 @@ import okhttp3.Response;
  *   <li>{@code /chapters/ID}: {@code url name number dateUpload};</li>
  *   <li>{@code /pages/ID}: one image URL per line.</li>
  * </ul>
+ *
+ * It has one setting (E-3), a switch that makes the popular list show only its first work, so that the UI test sees a
+ * change of a source's settings take effect.
  */
-public class BookmaniaTestSource extends HttpSource {
+public class BookmaniaTestSource extends HttpSource implements ConfigurableSource {
     static final String BASE_URL = "https://127.0.0.1:8443";
+    static final String FIRST_ONLY = "popular_first_only";
+
+    @Override
+    public void setupPreferenceScreen(PreferenceScreen screen) {
+        SwitchPreferenceCompat firstOnly = new SwitchPreferenceCompat(screen.getContext());
+        firstOnly.setKey(FIRST_ONLY);
+        firstOnly.setTitle("Only the first popular work");
+        firstOnly.setSummary("A setting of the test source");
+        firstOnly.setDefaultValue(false);
+        screen.addPreference(firstOnly);
+    }
 
     @Override public String getName() { return "Bookmania Test"; }
     @Override public String getBaseUrl() { return BASE_URL; }
@@ -71,7 +88,12 @@ public class BookmaniaTestSource extends HttpSource {
     }
 
     @Override protected Request popularMangaRequest(int page) { return get("/popular?page=" + page); }
-    @Override protected MangasPage popularMangaParse(Response response) { return mangas(response); }
+    @Override
+    protected MangasPage popularMangaParse(Response response) {
+        MangasPage page = mangas(response);
+        if (!getSourcePreferences().getBoolean(FIRST_ONLY, false) || page.getMangas().size() <= 1) return page;
+        return new MangasPage(new ArrayList<>(page.getMangas().subList(0, 1)), false);
+    }
 
     @Override
     protected Request searchMangaRequest(int page, String query, FilterList filters) {
