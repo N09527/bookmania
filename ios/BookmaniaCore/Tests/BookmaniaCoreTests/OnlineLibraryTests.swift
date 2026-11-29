@@ -159,4 +159,84 @@ import Testing
         #expect(BackupMapper.restore(read, into: &plain, preferences: nil).skipped == 1)
         #expect(plain.works.isEmpty)
     }
+
+    // MARK: With Android (core/ebook/src/test/resources/fixtures/backup, as BackupTests)
+
+    /// The online work of `ios-online-backup.tachibk`, which Android's IosBackupInteropTest reads.
+    static func iosFixture() -> (work: OnlineWork, state: LibraryState) {
+        let work = OnlineWork(
+            sourceId: "-1234567890123456789", sourceName: "iOS test source",
+            manga: SourceManga(url: "/manga/7", title: "線上測試作品", artist: "Artist", author: "Author",
+                               description: "A work of an online source, backed up on iOS.", genre: "Action, Drama", status: 1,
+                               thumbnailUrl: "https://example.test/7.png"),
+            chapters: [SourceChapter(url: "/chapter/7-2", name: "第 2 話", dateUpload: 1_700_000_200_000, chapterNumber: 2, scanlator: "Group"),
+                       SourceChapter(url: "/chapter/7-1", name: "第 1 話", dateUpload: 1_700_000_100_000, chapterNumber: 1)]
+        )
+        var state = LibraryState()
+        state.categories = [LibraryCategory(id: 1, name: "漫畫", order: 0)]
+        state.nextCategoryId = 2
+        var w = WorkState()
+        w.favorite = true
+        w.dateAdded = 1_700_000_000_000
+        w.categoryIds = [1]
+        state.works[work.id] = w
+        var first = ChapterState()
+        first.read = true
+        first.dateFetch = 1_700_000_150_000
+        first.lastRead = 1_700_000_300_000
+        first.readDuration = 90_000
+        state.chapters[work.chapterKey(work.chapters[1])] = first
+        var second = ChapterState()
+        second.bookmark = true
+        second.lastPageRead = 4
+        second.pagesLeft = 6
+        second.dateFetch = 1_700_000_250_000
+        second.lastRead = 1_700_000_400_000
+        second.readDuration = 30_000
+        state.chapters[work.chapterKey(work.chapters[0])] = second
+        return (work, state)
+    }
+
+    /// The committed fixture is what this mapper writes (BOOKMANIA_WRITE_IOS_ONLINE_FIXTURE=1 writes it again).
+    @Test func theIOSOnlineFixtureIsWhatTheMapperWrites() throws {
+        let (work, state) = Self.iosFixture()
+        let bytes = BackupMapper.backup(works: [], state: state, preferences: [:], online: [work]).write()
+        let file = Fixtures.url("backup/ios-online-backup.tachibk")
+        if ProcessInfo.processInfo.environment["BOOKMANIA_WRITE_IOS_ONLINE_FIXTURE"] != nil {
+            try Data(bytes).write(to: file)
+        }
+        #expect(try Fixtures.bytes("backup/ios-online-backup.tachibk") == bytes)
+    }
+
+    /// `android-online-backup.tachibk`, written by Android's serializers (IosBackupInteropTest), restored here.
+    @Test func anOnlineWorkBackedUpByAndroid() throws {
+        let backup = try AndroidBackup.read(try Fixtures.bytes("backup/android-online-backup.tachibk"))
+        let folder = Self.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let online = OnlineLibrary(file: folder.appendingPathComponent("online.json"))
+        var state = LibraryState()
+        let result = BackupMapper.restore(backup, into: &state, preferences: nil, online: online)
+        #expect(result.online == 1 && result.works == 0 && result.skipped == 0)
+        let key = OnlineKeys.work("2499283573021220255", "/manga/42")
+        let work = try #require(online.work(key))
+        #expect(work.sourceName == "Online test source")
+        #expect(work.manga.title == "線上作品" && work.manga.author == "Author" && work.manga.artist == "Artist")
+        #expect(work.manga.description == "A work of an online source." && work.manga.status == 1)
+        #expect(work.manga.genre == "Action, Drama" && work.manga.thumbnailUrl == "https://example.test/42.png")
+        // The source's order: source order 0 first (the newest).
+        #expect(work.chapters.map(\.url) == ["/chapter/42-2", "/chapter/42-1"])
+        #expect(work.chapters[0].name == "Chapter 2" && work.chapters[0].scanlator == "Group")
+        #expect(work.chapters[0].dateUpload == 1_700_000_200_000 && work.chapters[0].chapterNumber == 2)
+        let w = try #require(state.works[key])
+        #expect(w.favorite && w.dateAdded == 1_700_000_000_000)
+        #expect(w.categoryIds == state.categories.filter { $0.name == "漫畫" }.map(\.id))
+        let second = try #require(state.chapters[OnlineKeys.chapter("2499283573021220255", "/chapter/42-2")])
+        #expect(!second.read && second.bookmark && second.lastPageRead == 4 && second.pagesLeft == 6)
+        #expect(second.dateFetch == 1_700_000_250_000 && second.lastRead == 1_700_000_400_000 && second.readDuration == 30_000)
+        let first = try #require(state.chapters[OnlineKeys.chapter("2499283573021220255", "/chapter/42-1")])
+        #expect(first.read && first.lastRead == 1_700_000_300_000 && first.readDuration == 90_000)
+        // Shown in the library: one work, one chapter not read.
+        let entry = LibraryQuery.item(work, state)
+        #expect(entry.unread == 1 && entry.readCount == 1 && entry.bookmarks == 1)
+    }
 }

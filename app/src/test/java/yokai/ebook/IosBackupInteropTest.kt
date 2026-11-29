@@ -24,9 +24,11 @@ import org.junit.jupiter.api.Test
 import yokai.ebook.data.EbookLocator
 
 /**
- * The iOS version (ios/) reads and writes this app's backup files. The two fixtures were written by each side:
- * `ios-backup.tachibk` by the iOS version's BackupMapper (Swift), `android-backup.tachibk` by this app's serializers
- * (set BOOKMANIA_WRITE_BACKUP_FIXTURE to a path to write it again). The iOS core tests read the Android one.
+ * The iOS version (ios/) reads and writes this app's backup files. The fixtures were written by each side:
+ * `ios-backup.tachibk` and `ios-online-backup.tachibk` by the iOS version's BackupMapper (Swift),
+ * `android-backup.tachibk` and `android-online-backup.tachibk` by this app's serializers (set
+ * BOOKMANIA_WRITE_BACKUP_FIXTURE or BOOKMANIA_WRITE_ONLINE_BACKUP_FIXTURE to a path to write them again). The iOS core
+ * tests read the Android ones. The online ones hold a work of an online source (the iOS extension sources, E-5).
  */
 @OptIn(ExperimentalSerializationApi::class)
 class IosBackupInteropTest {
@@ -135,5 +137,90 @@ class IosBackupInteropTest {
             GZIPOutputStream(File(path).outputStream()).use { it.write(encoded) }
         }
         assertArrayEquals(encoded, bytes("android-backup.tachibk"))
+    }
+
+    @Test
+    fun `an online work backed up by the iOS version`() {
+        val backup = read("ios-online-backup.tachibk")
+        val manga = backup.backupManga.single()
+        assertEquals(-1234567890123456789, manga.source)
+        assertEquals("/manga/7", manga.url)
+        assertEquals("線上測試作品", manga.title)
+        assertEquals("Artist", manga.artist)
+        assertEquals("Author", manga.author)
+        assertEquals("A work of an online source, backed up on iOS.", manga.description)
+        assertEquals(listOf("Action", "Drama"), manga.genre)
+        assertEquals(1, manga.status)
+        assertEquals("https://example.test/7.png", manga.thumbnailUrl)
+        assertTrue(manga.favorite)
+        assertEquals(1_700_000_000_000, manga.dateAdded)
+        assertEquals(listOf(0), manga.categories)
+        // The source's order, newest first, as Android keeps it (source order 0 first).
+        assertEquals(listOf("/chapter/7-2", "/chapter/7-1"), manga.chapters.map { it.url })
+        assertEquals(listOf(0, 1), manga.chapters.map { it.sourceOrder })
+        val second = manga.chapters[0]
+        assertEquals("第 2 話", second.name)
+        assertEquals("Group", second.scanlator)
+        assertEquals(false, second.read)
+        assertEquals(true, second.bookmark)
+        assertEquals(4, second.lastPageRead)
+        assertEquals(6, second.pagesLeft)
+        assertEquals(1_700_000_250_000, second.dateFetch)
+        assertEquals(1_700_000_200_000, second.dateUpload)
+        assertEquals(2f, second.chapterNumber)
+        val first = manga.chapters[1]
+        assertEquals(true, first.read)
+        assertEquals(1f, first.chapterNumber)
+        assertEquals(
+            setOf(BackupHistory("/chapter/7-1", 1_700_000_300_000, 90_000), BackupHistory("/chapter/7-2", 1_700_000_400_000, 30_000)),
+            manga.history.toSet(),
+        )
+        assertEquals(listOf("漫畫" to 0), backup.backupCategories.map { it.name to it.order })
+        assertEquals(listOf(BackupSource("iOS test source", -1234567890123456789)), backup.backupSources)
+    }
+
+    /** What `android-online-backup.tachibk` holds: a work of an online source with its chapters' progress (E-5). */
+    private fun androidOnlineBackup() = Backup(
+        backupManga = listOf(
+            BackupManga(
+                source = 2499283573021220255,
+                url = "/manga/42",
+                title = "線上作品",
+                artist = "Artist",
+                author = "Author",
+                description = "A work of an online source.",
+                genre = listOf("Action", "Drama"),
+                status = 1,
+                thumbnailUrl = "https://example.test/42.png",
+                dateAdded = 1_700_000_000_000,
+                chapters = listOf(
+                    BackupChapter(
+                        url = "/chapter/42-2", name = "Chapter 2", scanlator = "Group", bookmark = true, lastPageRead = 4,
+                        dateFetch = 1_700_000_250_000, dateUpload = 1_700_000_200_000, chapterNumber = 2f, sourceOrder = 0,
+                        pagesLeft = 6,
+                    ),
+                    BackupChapter(
+                        url = "/chapter/42-1", name = "Chapter 1", read = true, dateFetch = 1_700_000_150_000,
+                        dateUpload = 1_700_000_100_000, chapterNumber = 1f, sourceOrder = 1,
+                    ),
+                ),
+                categories = listOf(0),
+                history = listOf(
+                    BackupHistory("/chapter/42-1", 1_700_000_300_000, 90_000),
+                    BackupHistory("/chapter/42-2", 1_700_000_400_000, 30_000),
+                ),
+            ),
+        ),
+        backupCategories = listOf(BackupCategory("漫畫", 0)),
+        backupSources = listOf(BackupSource("Online test source", 2499283573021220255)),
+    )
+
+    @Test
+    fun `the Android online fixture is what this app writes`() {
+        val encoded = ProtoBuf.encodeToByteArray(Backup.serializer(), androidOnlineBackup())
+        System.getenv("BOOKMANIA_WRITE_ONLINE_BACKUP_FIXTURE")?.let { path ->
+            GZIPOutputStream(File(path).outputStream()).use { it.write(encoded) }
+        }
+        assertArrayEquals(encoded, bytes("android-online-backup.tachibk"))
     }
 }
