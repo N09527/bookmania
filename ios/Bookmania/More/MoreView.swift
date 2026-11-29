@@ -205,30 +205,36 @@ struct SettingsView: View {
     }
 }
 
-/// Statistics of the library (Android's stats screen, for what the local library has).
+/// Statistics of the library (Android's stats screen): the works in the library, local and online (E-5), and their
+/// chapters.
 struct StatsView: View {
     @EnvironmentObject private var library: LibraryModel
 
     var body: some View {
         let state = library.state
-        let inLibrary = library.works.filter { state.works[$0.id]?.favorite == true }
-        let chapters = inLibrary.flatMap(\.chapters)
-        let read = chapters.filter { state.chapters[$0.id]?.read == true }.count
-        let bookmarks = chapters.filter { state.chapters[$0.id]?.bookmark == true }.count
-        let completed = inLibrary.filter { $0.status == 2 }.count
-        let started = inLibrary.filter { w in w.chapters.contains { state.chapters[$0.id]?.read == true } }.count
+        let inLibrary = (library.works.map { LibraryQuery.item($0, state) } + library.online.map { LibraryQuery.item($0, state) })
+            .filter { $0.state.favorite }
+        let total = inLibrary.reduce(0) { $0 + $1.total }
+        let read = inLibrary.reduce(0) { $0 + $1.readCount }
+        let bookmarks = inLibrary.reduce(0) { $0 + $1.bookmarks }
+        let completed = inLibrary.filter { $0.work.status == 2 }.count
+        let started = inLibrary.filter { $0.readCount > 0 }.count
+        let online = inLibrary.filter { $0.work.online != nil }.count
         let duration = state.chapters.values.reduce(Int64(0)) { $0 + $1.readDuration }
         List {
             Section("Library") {
                 LabeledContent("Works in the library", value: "\(inLibrary.count)")
                 LabeledContent("Works in the local source", value: "\(library.works.count)")
+                if online > 0 {
+                    LabeledContent("Works of online sources in the library", value: "\(online)")
+                }
                 LabeledContent("Completed works", value: "\(completed)")
                 LabeledContent("Works started", value: "\(started)")
             }
             Section("Chapters") {
-                LabeledContent("Total chapters", value: "\(chapters.count)")
+                LabeledContent("Total chapters", value: "\(total)")
                 LabeledContent("Chapters read", value: "\(read)")
-                LabeledContent("Unread", value: "\(chapters.count - read)")
+                LabeledContent("Unread", value: "\(total - read)")
                 LabeledContent("Bookmarked", value: "\(bookmarks)")
             }
             Section {
@@ -239,7 +245,7 @@ struct StatsView: View {
             if !library.categories.isEmpty {
                 Section("Categories") {
                     ForEach(library.categories) { category in
-                        LabeledContent(category.name, value: "\(inLibrary.filter { state.works[$0.id]?.categoryIds.contains(category.id) == true }.count)")
+                        LabeledContent(category.name, value: "\(inLibrary.filter { $0.state.categoryIds.contains(category.id) }.count)")
                     }
                 }
             }
