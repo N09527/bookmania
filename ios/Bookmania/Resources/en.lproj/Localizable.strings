@@ -63,4 +63,18 @@
 "extension_runtime_memory" = "Memory: %.0f MB before starting, %.0f MB now.";
 
 /* The extension runtime's licences (More › Open source licenses). */
+"licenses_library" = "Library";
 "runtime_licenses_help" = "This build contains the Java VM that runs the extension host (Eclipse OpenJ9, Eclipse OMR and the OpenJDK class library) and the host's libraries. Each component's page says where its source code is. The releases that include the extension runtime come with the source code of the OpenJDK class library, OpenJ9 and OMR used, and the changes made to them, on their release page.";
+
+/* Extensions (Browse › Extensions, E-2). */
+"extensions_starting" = "Starting the extension runtime. The first time can take a while.";
+"extensions_no_repos" = "Bookmania comes with no repo. Add the repos you choose in Repos, and the extensions they offer appear here.";
+"extensions_repos_help" = "Extensions are installed from these repos. A repo that is turned off offers no extensions and no updates; the extensions installed from it keep working.";
+"extensions_add_repo_help" = "The address of the repo's index (it usually ends in index.min.json).";
+"extensions_trust_message" = "“%1$@” is signed by this signer:\n%2$@\n\nExtensions are third-party programs. They run in the app, can use the network, and can read and write the app's files. Trust only extensions whose origin you have checked.";
+"extensions_repos_failed" = "These repos could not be read:\n%@";
+"extensions_install_failed" = "The install failed.";
+"extensions_error_untrusted" = "This extension's signer is not trusted yet.";
+"extensions_error_lib" = "This extension uses a version of the extensions library that is not supported.";
+"extensions_error_network" = "Network error: %@";
+"browse_extensions_help" = "Install the extensions that repos offer (Tachiyomi and Mihon extensions); the Java VM built into the app runs them.";

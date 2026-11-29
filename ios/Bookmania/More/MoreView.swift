@@ -335,7 +335,7 @@ struct LicensesView: View {
 
     private static func facts(of library: RuntimeLicenses.Library) -> [(String, String)] {
         var facts: [(String, String)] = [
-            ("Library", "\(library.group):\(library.name)"),
+            ("licenses_library", "\(library.group):\(library.name)"),
             ("Version", library.version),
             ("License", library.declared),
             ("Used under", library.usedUnder),
