@@ -28,6 +28,9 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The extension runtime (not its own submodule): its contract/fixtures for ExtensionProtocolTests.
+          submodules: true
 
       - name: Test BookmaniaCore
         run: |
@@ -141,5 +144,15 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Start the extension runtime from the app's screen (UI test)
-        run: .github/scripts/ios-ui-test.sh ExtensionRuntimeUITests
+      - name: Set up JDK 21 (the test extension)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Start the test extension's server
+        run: .github/scripts/ios-test-extension-server.sh
+
+      # The runtime's screen, then the extension screens with the test extension (E-2).
+      - name: UI tests of the extension screens
+        run: .github/scripts/ios-ui-test.sh ExtensionRuntimeUITests ExtensionsUITests

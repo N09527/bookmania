@@ -1,9 +1,11 @@
 import BookmaniaCore
 import SwiftUI
 
-/// Browse: only the local source (online sources are Android extensions, which iOS cannot run).
+/// Browse: the local source and, in builds with the extension runtime (E-2), the extensions (Tachiyomi and Mihon
+/// extensions, run by the embedded Java VM).
 struct BrowseView: View {
     @EnvironmentObject private var library: LibraryModel
+    private let hasExtensions = ExtensionRuntime.shared.isIncluded
 
     var body: some View {
         NavigationStack {
@@ -16,6 +18,17 @@ struct BrowseView: View {
                     }
                 } footer: {
                     Text("local_source_help")
+                }
+                if hasExtensions {
+                    Section {
+                        NavigationLink {
+                            ExtensionsView()
+                        } label: {
+                            Label("Extensions", systemImage: "puzzlepiece.extension")
+                        }
+                    } footer: {
+                        Text("browse_extensions_help")
+                    }
                 }
             }
             .navigationTitle("Browse")

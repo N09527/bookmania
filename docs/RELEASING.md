@@ -4,7 +4,7 @@ Bookmania 在 [Releases](https://github.com/N09527/bookmania/releases) 發布 An
 
 - Android：跑單元測試、建置 debug 版的五個 APK、檢查簽章。
 - iOS：在 Linux 跑核心程式的單元測試；在 macOS 建置 App、檢查內容與版本號，打包成 IPA（見下方「iOS 的 IPA」）。
-- 兩邊都成功後，建立版本標籤 `v1.2.3`，發布 APK、IPA 與 SHA-256。任何一邊失敗就什麼都不發布。
+- 兩邊都成功後，建立版本標籤 `v1.2.3`，發布 APK、IPA 與 SHA-256；IPA 含擴充執行環境時，也發布它的原始碼（見下方「擴充執行環境」）。任何一邊失敗就什麼都不發布。
 
 不需要設定任何 secrets，也不需要自己推送標籤。已經發布過的版本會跳過。
 
@@ -37,6 +37,13 @@ Bookmania 在 [Releases](https://github.com/N09527/bookmania/releases) 發布 An
 - 檔名 `bookmania-v1.2.3-ios-unsigned.ipa`，需要 iOS／iPadOS 26 以上，iPhone 與 iPad 共用。
 - 在 GitHub 的 `macos-26` 執行器上，用 XcodeGen 從 `ios/project.yml` 產生 Xcode 專案，以 Release 設定建置（[.github/scripts/ios-build.sh](../.github/scripts/ios-build.sh)），再檢查並打包（[.github/scripts/ios-package.sh](../.github/scripts/ios-package.sh)）。平常推送改到 iOS 的程式時，[iOS 工作流程](../.github/workflows/ios.yml) 也用這兩個腳本。
 - **沒有簽章**。要用自己的 Apple ID 以側載工具簽章後安裝，步驟見 [docs/ios/INSTALL.md](./ios/INSTALL.md)。發布流程不需要 Apple 的帳號或憑證。
+
+### 擴充執行環境（iOS 的擴充來源）
+
+iOS 版可以帶著擴充執行環境建置：內建的 Java 虛擬機與擴充主機（[docs/extensions-and-sync/design.md](./extensions-and-sync/design.md) 的 E-1）。它由 [iOS JVM 工作流程](../.github/workflows/ios-jvm.yml) 建出，存在 GitHub 的快取裡；建置 IPA 時快取裡有它，IPA 就會包含它（約多 140 MB）。
+
+- **快取依分支隔離。** 要發布含執行環境的版本，先把含執行環境改動的提交推送到 `main`、等 iOS JVM 工作流程在 `main` 上跑完（約 70 分鐘；執行環境的版本、Xcode 版本沒變時只要幾秒），**再**推送改了版本號的提交。兩者在同一次推送時，release 工作流程會找不到它，發布出不含執行環境的 IPA，並在「iOS (unsigned IPA)」工作留下警告。
+- **原始碼。** IPA 含執行環境時，release 工作流程會多跑「iOS extension runtime (source code)」，把 OpenJDK 類別庫、OpenJ9、OMR 與 Oneechan runtime 的原始碼（`bookmania-v1.2.3-source-*.tar.xz`）與說明（`bookmania-v1.2.3-source-index.txt`）一起發布，並寫進 `SHA256SUMS.txt` 與發布說明。這是 GPL-2.0 對 OpenJDK 類別庫的要求，見 [docs/extensions-and-sync/licenses.md](./extensions-and-sync/licenses.md)；這個工作失敗時什麼都不發布。
 
 ## release 版（選用）
 

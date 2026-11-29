@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The test extension's manifest (text, as in the JVM jars that repos publish next to their APKs). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.n09527.bookmania.testsource"
+    android:versionCode="1"
+    android:versionName="1.4.1">
+    <uses-feature android:name="tachiyomi.extension" />
+    <application android:label="Tachiyomi: Bookmania Test">
+        <meta-data android:name="tachiyomi.extension.class" android:value=".BookmaniaTestSource" />
+        <meta-data android:name="tachiyomi.extension.nsfw" android:value="0" />
+    </application>
+</manifest>

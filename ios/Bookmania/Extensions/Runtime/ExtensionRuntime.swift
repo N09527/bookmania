@@ -1,13 +1,24 @@
+import BookmaniaCore
 import Foundation
+
+extension Notification.Name {
+    /// An event of the extension host (`userInfo["event"]`: its JSON), posted on the main queue.
+    static let extensionHostEvent = Notification.Name("BookmaniaExtensionHostEvent")
+}
 
 /// The embedded Java VM running the extension host of the Oneechan runtime (docs/extensions-and-sync/design.md, E-1),
 /// through the native shim (bm_jvm.c). The VM, its java.home and the host's jar are in the app only when it is built
 /// with the package of .github/workflows/ios-jvm.yml; `isIncluded` says whether this build has them.
 ///
 /// The VM starts once and stays until the app ends. Requests are JSON-RPC (`{"id", "method", "params"}`); each
-/// reply comes back through the shim's `complete` callback.
-final class ExtensionRuntime: @unchecked Sendable {
+/// reply comes back through the shim's `complete` callback. The extensions' HTTP requests come through the `fetch`
+/// callback and are performed with URLSession (ExtensionNetwork, E-2). The host's events are posted as
+/// `extensionHostEvent` notifications.
+final class ExtensionRuntime: ExtensionTransport, @unchecked Sendable {
     static let shared = ExtensionRuntime()
+
+    /// The typed calls of the host (BookmaniaCore), over this runtime.
+    var client: ExtensionHostClient { ExtensionHostClient(transport: self) }
 
     enum RuntimeError: LocalizedError {
         case notIncluded
@@ -53,8 +64,22 @@ final class ExtensionRuntime: @unchecked Sendable {
     private var started = false
     private var nextRequest: Int64 = 1
     private var waiting: [Int64: CheckedContinuation<Data, Error>] = [:]
-    /// Events of the host (JSON), for whoever listens (the extension screens, later stages).
-    var onEvent: ((Data) -> Void)?
+    /// Starting, for callers that ask while it starts.
+    private var starting: Task<Void, Error>?
+    /// Performs the extensions' HTTP requests. The shim's callbacks come on the VM's threads, at the same time.
+    private let network = ExtensionNetwork { id, meta, body in
+        meta.withUnsafeBytes { metaBytes in
+            let metaPointer = metaBytes.bindMemory(to: UInt8.self).baseAddress
+            if let body {
+                _ = body.withUnsafeBytes { bodyBytes in
+                    bm_jvm_fetch_result(id, metaPointer, metaBytes.count, bodyBytes.bindMemory(to: UInt8.self).baseAddress,
+                                        bodyBytes.count, 1)
+                }
+            } else {
+                _ = bm_jvm_fetch_result(id, metaPointer, metaBytes.count, nil, 0, 0)
+            }
+        }
+    }
 
     /// Whether this build of the app contains the VM, and its files are in the bundle.
     var isIncluded: Bool {
@@ -90,11 +115,33 @@ final class ExtensionRuntime: @unchecked Sendable {
         return options
     }
 
-    /// Starts the VM and the host (once; later calls return at once). Runs on a background thread: starting takes a
-    /// while in an interpreter.
+    /// Starts the VM and the host, and sets the host up (`host.init`: the app performs the extensions' HTTP requests;
+    /// no WebView). Once: later calls wait for the first, or return at once. Starting takes a while in an interpreter.
     func start() async throws {
+        let task: Task<Void, Error> = lock.withLock {
+            if let starting { return starting }
+            let task = Task { try await self.boot() }
+            starting = task
+            return task
+        }
+        do {
+            try await task.value
+        } catch {
+            // The next call tries again (the VM only once: boot skips it when it runs).
+            lock.withLock { starting = nil }
+            throw error
+        }
+    }
+
+    private func boot() async throws {
         guard isIncluded else { throw RuntimeError.notIncluded }
-        if isRunning { return }
+        if !isRunning {
+            try await startVM()
+        }
+        try await client.initialize(HostInitParams(nativeNet: true, webView: false))
+    }
+
+    private func startVM() async throws {
         let paths = Paths.app
         for folder in [paths.data, paths.cache, paths.temporary] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -113,14 +160,18 @@ final class ExtensionRuntime: @unchecked Sendable {
             },
             emit: { context, bytes, length in
                 guard let context, let bytes else { return }
-                Unmanaged<ExtensionRuntime>.fromOpaque(context).takeUnretainedValue().onEvent?(Data(bytes: bytes, count: length))
+                Unmanaged<ExtensionRuntime>.fromOpaque(context).takeUnretainedValue().emitted(Data(bytes: bytes, count: length))
             },
-            fetch: { context, id, meta, metaLength, _, _, _ in
+            fetch: { context, id, meta, metaLength, body, bodyLength, hasBody in
                 guard let context, let meta else { return }
-                Unmanaged<ExtensionRuntime>.fromOpaque(context).takeUnretainedValue()
-                    .fetchRequested(id, Data(bytes: meta, count: metaLength))
+                let requestBody = hasBody != 0 ? (body.map { Data(bytes: $0, count: bodyLength) } ?? Data()) : nil
+                Unmanaged<ExtensionRuntime>.fromOpaque(context).takeUnretainedValue().network
+                    .perform(id: id, meta: Data(bytes: meta, count: metaLength), body: requestBody)
             },
-            fetch_cancel: { _, _ in }
+            fetch_cancel: { context, id in
+                guard let context else { return }
+                Unmanaged<ExtensionRuntime>.fromOpaque(context).takeUnretainedValue().network.cancel(id: id)
+            }
         )
         try await Task.detached(priority: .userInitiated) {
             var cOptions = options.map { strdup($0) }
@@ -144,13 +195,23 @@ final class ExtensionRuntime: @unchecked Sendable {
 
     /// Sends a request to the host and returns its reply (the whole JSON-RPC response).
     func call(_ method: String, params: [String: Any] = [:]) async throws -> Data {
+        try await send(method: method, params: try JSONSerialization.data(withJSONObject: params))
+    }
+
+    /// ExtensionTransport: sends `method` with `params` (JSON) and returns the whole response.
+    func send(method: String, params: Data) async throws -> Data {
         guard isRunning else { throw RuntimeError.notRunning }
         let id: Int64 = lock.withLock {
             let id = nextRequest
             nextRequest += 1
             return id
         }
-        let request = try JSONSerialization.data(withJSONObject: ["id": String(id), "method": method, "params": params])
+        // {"id":…,"method":…} with the params added before its closing brace.
+        var request = try JSONSerialization.data(withJSONObject: ["id": String(id), "method": method])
+        request.removeLast()
+        request.append(contentsOf: Array(#","params":"#.utf8))
+        request.append(params.isEmpty ? Data("{}".utf8) : params)
+        request.append(UInt8(ascii: "}"))
         return try await withCheckedThrowingContinuation { continuation in
             lock.withLock { waiting[id] = continuation }
             let queued = request.withUnsafeBytes { raw in
@@ -168,17 +229,24 @@ final class ExtensionRuntime: @unchecked Sendable {
         continuation?.resume(returning: reply)
     }
 
-    /// An extension's HTTP request. The app's network stack comes in a later stage (E-2): until then every request is
-    /// answered with an error, so that nothing waits for it.
-    private func fetchRequested(_ id: Int64, _ meta: Data) {
-        let requestId = (try? JSONSerialization.jsonObject(with: meta) as? [String: Any])?["id"] as? String ?? String(id)
-        let answer: [String: Any] = [
-            "id": requestId, "code": 0, "message": "", "headers": [],
-            "error": ["code": "UNSUPPORTED", "message": "Extension network requests are not available yet.", "retryable": false],
-        ]
-        guard let data = try? JSONSerialization.data(withJSONObject: answer) else { return }
-        _ = data.withUnsafeBytes { raw in
-            bm_jvm_fetch_result(id, raw.bindMemory(to: UInt8.self).baseAddress, raw.count, nil, 0, 0)
+    /// An event of the host: posted for the screens. A Cloudflare challenge on the JVM's own network path
+    /// (`net.challengeRequired`) is answered at once as not solved: Bookmania has no challenge solver yet, and the host
+    /// would otherwise wait for one.
+    private func emitted(_ event: Data) {
+        struct Challenge: Decodable {
+            struct Info: Decodable { var challengeId: String }
+            var event: String
+            var data: Info?
+        }
+        if let challenge = try? JSONDecoder().decode(Challenge.self, from: event), challenge.event == "net.challengeRequired",
+           let id = challenge.data?.challengeId {
+            Task {
+                _ = try? await call("net.challengeResolved",
+                                    params: ["challengeId": id, "solved": false, "reason": "Not supported by Bookmania"])
+            }
+        }
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .extensionHostEvent, object: nil, userInfo: ["event": event])
         }
     }
 }
