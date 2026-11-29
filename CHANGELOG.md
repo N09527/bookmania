@@ -4,7 +4,7 @@ Bookmania 的版本從 1.0.0 開始。分出來之前的變更，見 Yōkai 在�
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號依 [語意化版本](https://semver.org/lang/zh-TW/)。
 
-## [Unreleased]
+## [1.4.0] - 2026-11-29
 
 iPhone／iPad 版可以在 App 內加入擴充來源：App 內建 Java 虛擬機（Eclipse OpenJ9，只用直譯器）與 Oneechan 的擴充主機，執行 Tachiyomi 系的擴充。仍是測試版，**還沒有在實機上測試過**；報告見 [docs/extensions-and-sync/extensions-report.md](./docs/extensions-and-sync/extensions-report.md)。Bookmania 不內建任何來源庫。
 
@@ -17,10 +17,15 @@ iPhone／iPad 版可以在 App 內加入擴充來源：App 內建 Java 虛擬機
 - 線上作品可以加入書櫃與分類，「最新」列出它們的閱讀記錄與新章節；書櫃的重新整理會向來源取得新章節。
 - 備份與 WebDAV 同步也包含線上作品（與 Android 版互通）。
 - 「更多 › 擴充執行環境」：啟動測試、記憶體與執行環境的記錄；「開放原始碼授權」列出執行環境的元件。
+- 統計資料也計入書櫃中的線上作品。
 
 ### 變更（Android）
 
 - WebDAV 同步：別台裝置（包括 iPhone／iPad）加入、這台還沒有的線上作品，現在也會加入書櫃；打開作品頁時向來源取得資料與章節。
+
+### 變更
+
+- 版本 1.4.0（內部編號 204）。IPA 因為含執行環境，從約 1.4 MB 變成約 80 MB。
 
 ### 授權
 
@@ -108,6 +113,8 @@ iPhone／iPad 版完成設計說明列的全部階段（iOS-2～iOS-6），仍�
 - Yōkai 的建置版本（standard、dev）、發布管道（beta、nightly）與更新來源。「關於」頁每次打開時向 Yōkai 查詢新版本的檢查不再執行（App 沒有內建更新功能）。
 - 「關於」頁的 Mihon 網站、Discord 與翻譯平台連結。
 
+[1.4.0]: https://github.com/N09527/bookmania/releases/tag/v1.4.0
+[1.3.0]: https://github.com/N09527/bookmania/releases/tag/v1.3.0
 [1.2.0]: https://github.com/N09527/bookmania/releases/tag/v1.2.0
 [1.1.0]: https://github.com/N09527/bookmania/releases/tag/v1.1.0
 [1.0.0]: https://github.com/N09527/bookmania/releases/tag/v1.0.0
