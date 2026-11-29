@@ -1,0 +1,6 @@
+name = "Oneechan runtime"
+version = "commit 4a414a02df2d (Bookmania's submodule ios/Vendor/oneechan-runtime)"
+license = "MPL-2.0"
+declared = "MPL-2.0 (files derived from other projects keep their licences and say so in their headers; see NOTICE)"
+url = "https://github.com/leros1337/oneechan-runtime"
+linking = "The extension host (host/oneechan-host.jar), run by the embedded Java VM; the scripts that build the VM and the patches they apply to OpenJ9, OMR and the OpenJDK class library"

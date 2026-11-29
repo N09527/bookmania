@@ -42,8 +42,29 @@ Third-party code included in source form
     yokai.core.ebook.mobi). The license text is shown in the App under
     Settings > About > Open source licenses.
 
+  - The JNI headers of the OpenJDK class library: jni.h and jni_md.h in
+    ios/Bookmania/Extensions/Runtime/jni, unmodified, from
+    ibmruntimes/openj9-openjdk-jdk21 (commit 2e01e904eaf9).
+    Copyright (c) 1996, 2023 (jni.h) and 1996, 2020 (jni_md.h), Oracle and/or
+    its affiliates. GPL-2.0 with the Classpath Exception, as their headers say;
+    the LICENSE file they refer to is ios/Licenses/OpenJDK/LICENSE.
+
 The other libraries the App uses are Gradle dependencies; they and their
 licenses are listed in the App under Settings > About > Open source licenses.
+
+The iOS version's extension runtime
+-----------------------------------
+
+The iOS app can be built with the extension runtime of the Oneechan runtime
+(https://github.com/leros1337/oneechan-runtime, MPL-2.0), a git submodule at
+ios/Vendor/oneechan-runtime: an embedded Java VM (Eclipse OpenJ9 and Eclipse
+OMR, used under the Apache License 2.0, with the OpenJDK class library, GPL-2.0
+with the Classpath Exception) and the extension host (built from the Oneechan
+runtime, Suwayomi-Server and their libraries). The licences of what such a
+build contains are in ios/Licenses/ExtensionRuntime and in the runtime's
+package, and the App shows them under More > Open source licenses. Releases
+whose IPA contains the runtime also publish its source code; see
+docs/extensions-and-sync/licenses.md.
 
 Bookmania is not affiliated with Yōkai, Tachiyomi or Mihon. Their names are
 used only to describe the origin of this product.

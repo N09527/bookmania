@@ -61,3 +61,6 @@
 "extension_runtime_started" = "Started in %.1f s.";
 "extension_runtime_hello" = "The host answered in %.1f s:";
 "extension_runtime_memory" = "Memory: %.0f MB before starting, %.0f MB now.";
+
+/* The extension runtime's licences (More › Open source licenses). */
+"runtime_licenses_help" = "This build contains the Java VM that runs the extension host (Eclipse OpenJ9, Eclipse OMR and the OpenJDK class library) and the host's libraries. Each component's page says where its source code is. The releases that include the extension runtime come with the source code of the OpenJDK class library, OpenJ9 and OMR used, and the changes made to them, on their release page.";

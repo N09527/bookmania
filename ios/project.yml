@@ -45,13 +45,16 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           # The embedded Java VM's java.home, the extension host and their licence files (E-1), when this build has
-          # the runtime's package (.github/workflows/ios-jvm.yml); else nothing.
+          # the runtime's package (.github/workflows/ios-jvm.yml); else nothing. The package has the licences of the
+          # VM (licenses/openj9, omr, openjdk, libffi, zlib; jre/legal); Licenses/ExtensionRuntime has those of the
+          # host and its libraries (ios/Tools/extension-licenses.py). More > Open source licenses shows them.
           src="${SRCROOT}/Vendor/oneechan-runtime/build/embedded"
           dst="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExtensionRuntime"
           rm -rf "$dst"
           if [ -f "$src/bookmania-jvm.xcconfig" ] && [ -d "$src/jre" ] && [ -f "$src/host/oneechan-host.jar" ]; then
             mkdir -p "$dst"
             cp -R "$src/jre" "$src/host" "$src/licenses" "$dst/"
+            cp -R "${SRCROOT}/Licenses/ExtensionRuntime/." "$dst/licenses/"
           fi
     info:
       path: Bookmania/Info.plist

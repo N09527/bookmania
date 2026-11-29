@@ -1,0 +1,6 @@
+name = "Android API (Android Open Source Project)"
+version = "android-11.0.0_r1 (commit 34a1b9c951c3)"
+license = "Apache-2.0"
+declared = "Apache-2.0"
+url = "https://android.googlesource.com/platform/frameworks/base"
+linking = "Stub classes of the Android 11 API generated from frameworks/base api/current.txt, and Android classes copied into AndroidCompat and the runtime's android-compat (for example android.graphics.ColorMatrix), in the extension host jar"

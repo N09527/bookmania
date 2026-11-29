@@ -155,6 +155,8 @@ jobs:
     needs: check
     if: needs.check.outputs.publish == 'true'
     runs-on: macos-26
+    outputs:
+      runtime: ${{ steps.runtime.outputs.included }}
     env:
       TAG: ${{ needs.check.outputs.tag }}
 
@@ -182,11 +184,16 @@ jobs:
           path: ios/Vendor/oneechan-runtime/build/embedded
           key: ${{ steps.jvm.outputs.key }}
 
+      # The package is cached per branch: it is on main only once the iOS JVM workflow has run on main
+      # (docs/RELEASING.md). With it, the release also publishes the runtime's source code (ios-runtime-sources).
       - name: Report whether the app gets the embedded JVM
+        id: runtime
         run: |
           if [ -f ios/Vendor/oneechan-runtime/build/embedded/bookmania-jvm.xcconfig ]; then
+            echo "included=true" >> "$GITHUB_OUTPUT"
             echo "::notice title=Embedded JVM::included ($(du -sh ios/Vendor/oneechan-runtime/build/embedded | cut -f1))"
           else
+            echo "included=false" >> "$GITHUB_OUTPUT"
             echo "::warning title=Embedded JVM::not included: no package for ${{ steps.jvm.outputs.key }} yet (the iOS JVM workflow builds it)"
           fi
 
@@ -212,15 +219,50 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The IPA with the extension runtime contains the OpenJDK class library (GPL-2.0 with the Classpath Exception): its
+  # complete corresponding source code, and that of OpenJ9, OMR and the runtime that builds them, is published next to
+  # the IPA (docs/extensions-and-sync/licenses.md).
+  ios-runtime-sources:
+    name: iOS extension runtime (source code)
+    needs: [check, ios]
+    if: needs.check.outputs.publish == 'true' && needs.ios.outputs.runtime == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.check.outputs.tag }}
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+
+      - name: Package the source code
+        run: .github/scripts/ios-runtime-sources.sh "$TAG" dist
+
+      - name: Keep the source code for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-sources
+          path: |
+            dist/*.tar.xz
+            dist/*.txt
+          if-no-files-found: error
+          retention-days: 7
+
   publish:
     name: Publish
-    needs: [check, android, ios-core, ios]
-    if: needs.check.outputs.publish == 'true'
+    needs: [check, android, ios-core, ios, ios-runtime-sources]
+    # The runtime's source code is needed exactly when the IPA has the runtime.
+    if: >-
+      !cancelled() && needs.check.outputs.publish == 'true' && needs.android.result == 'success'
+      && needs.ios-core.result == 'success' && needs.ios.result == 'success'
+      && (needs.ios.outputs.runtime != 'true' || needs.ios-runtime-sources.result == 'success')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     env:
       TAG: ${{ needs.check.outputs.tag }}
+      RUNTIME: ${{ needs.ios.outputs.runtime }}
 
     steps:
       - name: Check out
@@ -240,11 +282,22 @@ jobs:
             [ -f "dist/bookmania-$TAG-debug-$f.apk" ] || missing="$missing bookmania-$TAG-debug-$f.apk"
           done
           [ -f "dist/bookmania-$TAG-ios-unsigned.ipa" ] || missing="$missing bookmania-$TAG-ios-unsigned.ipa"
+          sources=""
+          if [ "$RUNTIME" = "true" ]; then
+            for f in openjdk openj9 omr oneechan-runtime; do
+              sources="$sources bookmania-$TAG-source-$f.tar.xz"
+            done
+            sources="$sources bookmania-$TAG-source-index.txt"
+          fi
+          for f in $sources; do
+            [ -f "dist/$f" ] || missing="$missing $f"
+          done
           if [ -n "$missing" ]; then
             echo "::error::missing:$missing"
             exit 1
           fi
-          (cd dist && sha256sum -- *.apk *.ipa > SHA256SUMS.txt)
+          # shellcheck disable=SC2086 # the names have no spaces
+          (cd dist && sha256sum -- *.apk *.ipa $sources > SHA256SUMS.txt)
           ls -l dist
 
       - name: Write the release notes
@@ -279,6 +332,14 @@ jobs:
             echo
             echo "\`bookmania-$TAG-ios-unsigned.ipa\` requires iOS/iPadOS 26 or later. It is not signed: sign and install it with your own Apple ID using a sideloading tool on a computer, such as Sideloadly; see [docs/ios/INSTALL.md]($blob/docs/ios/INSTALL.md) (Chinese). Apps signed with a free Apple ID expire after 7 days and have to be signed and installed again."
             echo
+            if [ "$RUNTIME" = "true" ]; then
+              echo "#### 擴充執行環境的原始碼 (Source code of the extension runtime)"
+              echo
+              echo "這個 IPA 內含擴充執行環境：Eclipse OpenJ9、Eclipse OMR 與 OpenJDK 類別庫（GPL-2.0 附 Classpath Exception），以及擴充主機。所用的原始碼與修改附在本發布頁的 \`bookmania-$TAG-source-*.tar.xz\`，各檔內容與 commit 見 \`bookmania-$TAG-source-index.txt\`；授權說明見 [docs/extensions-and-sync/licenses.md]($blob/docs/extensions-and-sync/licenses.md)。"
+              echo
+              echo "The IPA contains the extension runtime: Eclipse OpenJ9, Eclipse OMR and the OpenJDK class library (GPL-2.0 with the Classpath Exception), and the extension host. Their source code and the changes made to them are attached to this release as \`bookmania-$TAG-source-*.tar.xz\`; \`bookmania-$TAG-source-index.txt\` lists what each holds and at which commit. Licences: [docs/extensions-and-sync/licenses.md]($blob/docs/extensions-and-sync/licenses.md)."
+              echo
+            fi
             echo "### SHA-256"
             echo
             echo '```'

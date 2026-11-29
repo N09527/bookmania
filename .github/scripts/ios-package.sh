@@ -19,10 +19,16 @@ fi
 # With the extension runtime's package (the iOS JVM workflow), the app must carry its java.home and host.
 if [ -f ios/Vendor/oneechan-runtime/build/embedded/bookmania-jvm.xcconfig ]; then
   for f in ExtensionRuntime/jre/lib/modules ExtensionRuntime/jre/lib/oneechan-jvm.options \
-           ExtensionRuntime/host/oneechan-host.jar ExtensionRuntime/licenses/openjdk/LICENSE; do
+           ExtensionRuntime/host/oneechan-host.jar ExtensionRuntime/licenses/openjdk/LICENSE \
+           ExtensionRuntime/licenses/openjdk/component.toml ExtensionRuntime/licenses/openj9/component.toml \
+           ExtensionRuntime/licenses/oneechan-runtime/component.toml ExtensionRuntime/licenses/host/index.tsv \
+           ExtensionRuntime/licenses/host/Apache-2.0.txt ExtensionRuntime/jre/legal/java.base; do
     [ -e "$app/$f" ] || { echo "::error title=App bundle::the extension runtime is incomplete: no $f"; exit 1; }
   done
-  echo "::notice title=Extension runtime::in the app: $(du -sh "$app/ExtensionRuntime" | cut -f1); binary $(du -sh "$app/Bookmania" | cut -f1)"
+  components=$(ls "$app/ExtensionRuntime/licenses"/*/component.toml | wc -l | tr -d ' ')
+  libraries=$(($(wc -l < "$app/ExtensionRuntime/licenses/host/index.tsv") - 1))
+  modules=$(ls "$app/ExtensionRuntime/jre/legal" | wc -l | tr -d ' ')
+  echo "::notice title=Extension runtime::in the app: $(du -sh "$app/ExtensionRuntime" | cut -f1); binary $(du -sh "$app/Bookmania" | cut -f1); licences: ${components} components, ${libraries} host libraries, ${modules} runtime image modules"
 fi
 
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")

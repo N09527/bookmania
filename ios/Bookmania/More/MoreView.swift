@@ -248,7 +248,8 @@ struct StatsView: View {
     }
 }
 
-/// Bookmania's license and the notices of the code it includes.
+/// Bookmania's license and the notices of the code it includes; in builds with the extension runtime (E-1), also the
+/// licences of the embedded Java VM, the extension host and its libraries (RuntimeLicenses).
 struct LicensesView: View {
     private struct Notice: Identifiable {
         let id: String
@@ -263,6 +264,8 @@ struct LicensesView: View {
         ]
     }
 
+    private let runtime = RuntimeLicenses.bundled
+
     private static func resource(_ name: String, ext: String? = nil) -> String {
         guard let url = Bundle.main.url(forResource: name, withExtension: ext),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
@@ -270,18 +273,120 @@ struct LicensesView: View {
     }
 
     var body: some View {
-        List(notices) { notice in
-            NavigationLink(notice.title) {
-                ScrollView {
-                    Text(notice.text)
-                        .font(.footnote.monospaced())
-                        .textSelection(.enabled)
-                        .padding()
+        List {
+            Section {
+                ForEach(notices) { notice in
+                    NavigationLink(notice.title) {
+                        LicenseTextView(title: notice.title, facts: [], texts: [(title: "", text: notice.text)])
+                    }
                 }
-                .navigationTitle(notice.title)
-                .navigationBarTitleDisplayMode(.inline)
+            }
+            if let runtime {
+                Section {
+                    ForEach(runtime.components) { component in
+                        NavigationLink {
+                            LicenseTextView(title: component.name, facts: Self.facts(of: component),
+                                            texts: RuntimeLicenses.texts(of: component.files))
+                        } label: {
+                            TitleAndSubtitle(title: component.name, subtitle: component.license)
+                        }
+                    }
+                    NavigationLink("Java runtime image notices") {
+                        List(runtime.modules) { module in
+                            NavigationLink(module.id) {
+                                LicenseTextView(title: module.id, facts: [], texts: RuntimeLicenses.texts(of: module.files))
+                            }
+                        }
+                        .navigationTitle("Java runtime image notices")
+                    }
+                    NavigationLink {
+                        List(runtime.libraries) { library in
+                            NavigationLink {
+                                LicenseTextView(title: library.name, facts: Self.facts(of: library),
+                                                texts: runtime.texts(of: library))
+                            } label: {
+                                TitleAndSubtitle(title: "\(library.group):\(library.name)",
+                                                 subtitle: "\(library.version) · \(library.usedUnder)")
+                            }
+                        }
+                        .navigationTitle("Extension host libraries")
+                    } label: {
+                        LabeledContent("Extension host libraries", value: "\(runtime.libraries.count)")
+                    }
+                } header: {
+                    Text("Extension runtime")
+                } footer: {
+                    Text("runtime_licenses_help")
+                }
             }
         }
         .navigationTitle("Open source licenses")
+    }
+
+    private static func facts(of component: RuntimeLicenses.Component) -> [(String, String)] {
+        [
+            ("Version", component.version),
+            ("License", component.license),
+            ("Offered under", component.declared),
+            ("Included as", component.linking),
+            ("Source code", component.url),
+        ]
+    }
+
+    private static func facts(of library: RuntimeLicenses.Library) -> [(String, String)] {
+        var facts: [(String, String)] = [
+            ("Library", "\(library.group):\(library.name)"),
+            ("Version", library.version),
+            ("License", library.declared),
+            ("Used under", library.usedUnder),
+        ]
+        if let source = library.sourceCode {
+            facts.append(("Source code", source))
+        }
+        return facts
+    }
+}
+
+private struct TitleAndSubtitle: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// A licence page: a few facts (label and value), then the licence texts, each under its file name.
+private struct LicenseTextView: View {
+    let title: String
+    let facts: [(String, String)]
+    let texts: [(title: String, text: String)]
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LocalizedStringKey(fact.0)).font(.caption).foregroundStyle(.secondary)
+                        Text(fact.1).font(.footnote).textSelection(.enabled)
+                    }
+                }
+                ForEach(Array(texts.enumerated()), id: \.offset) { _, entry in
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !entry.title.isEmpty {
+                            Text(entry.title).font(.caption.bold()).foregroundStyle(.secondary)
+                        }
+                        Text(entry.text).font(.footnote.monospaced()).textSelection(.enabled)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

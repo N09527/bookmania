@@ -1,0 +1,6 @@
+name = "Suwayomi-Server"
+version = "commit 6b481e8b6293 (the runtime's submodule extension-host/vendor/suwayomi)"
+license = "MPL-2.0"
+declared = "MPL-2.0"
+url = "https://github.com/Suwayomi/Suwayomi-Server"
+linking = "Its AndroidCompat layer and extension loading code, compiled into the extension host jar together with the runtime's modified copies (overlays, MPL-2.0); AndroidCompat includes Apache-2.0 files of the Android Open Source Project (see Android API)"

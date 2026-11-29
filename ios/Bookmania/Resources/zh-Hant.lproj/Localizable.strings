@@ -277,3 +277,13 @@
 "extension_runtime_started" = "啟動用了 %.1f 秒。";
 "extension_runtime_hello" = "主機在 %.1f 秒內回應：";
 "extension_runtime_memory" = "記憶體：啟動前 %.0f MB，現在 %.0f MB。";
+
+/* 擴充執行環境的授權（更多 › 開放原始碼授權）。 */
+"Java runtime image notices" = "Java 執行環境映像的聲明";
+"Extension host libraries" = "擴充主機的函式庫";
+"Library" = "函式庫";
+"License" = "授權";
+"Offered under" = "提供的授權";
+"Used under" = "採用的授權";
+"Included as" = "包含方式";
+"runtime_licenses_help" = "這個版本包含執行擴充主機的 Java 虛擬機（Eclipse OpenJ9、Eclipse OMR 與 OpenJDK 類別庫）及主機使用的函式庫。各元件的原始碼位置寫在各自的頁面。包含擴充執行環境的發布版本，會在發布頁附上所用 OpenJDK 類別庫、OpenJ9 與 OMR 的原始碼及修改內容。";
