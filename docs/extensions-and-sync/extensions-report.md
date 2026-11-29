@@ -8,6 +8,7 @@
 
 - **在 GitHub 的 iOS 模擬器上，擴充來源的整個流程都通過了 UI 測試**（候選版本 `a015e29`，2026-11-29）【已查證】：App 內啟動虛擬機與擴充主機；加入來源庫、安裝並信任測試擴充；瀏覽、來源設定、搜尋；通過模擬的 Cloudflare 驗證；作品頁、加入書櫃、線上閱讀與翻頁；讀到的頁數、書櫃與「最新」。
 - 線上作品的備份與 WebDAV 同步：程式層級的測試通過（單元測試、與 Android 互通的備份檔，第 3.1、3.2 節）；**兩台裝置之間的實際同步沒有測試過**。
+- **已發布 1.4.0**：Releases 上有含擴充執行環境的 IPA（約 80 MB）、Android 的 APK，以及執行環境的原始碼（第 3.6 節）。
 
 - **實機還沒有測試過。** 以下的「通過」都是 GitHub 的 iOS 模擬器、這裡的 Linux，或電腦上的桌面版擴充主機。虛擬機能不能在 iPhone／iPad 上啟動、記憶體夠不夠，只能等你在裝置上試（第 7 節）。
 - 沒有內建任何來源庫，與 Android 版相同：來源庫網址要你自己加入。測試只用我自製的測試擴充與本機的測試伺服器，沒有連到任何真實網站。
@@ -126,7 +127,9 @@ UI 測試的步驟（`ios/BookmaniaUITests/ExtensionsUITests.swift`）：加入�
   - OMR 完整打包：3 秒取得指定提交，壓縮後 5.6 MB、3,759 個項目，含 LICENSE。
   - OpenJDK 與 OpenJ9 只抓了目錄結構，確認指定的提交取得得到（63,998 與 10,163 個檔案，含授權檔）。
   - Oneechan runtime 與 Suwayomi-Server 的打包先前已試過。
-- 整個發布工作在 GitHub 上還沒有跑過。
+- **1.4.0 的發布**（2026-11-29，標籤 `v1.4.0` = 提交 `56b6e41`）：工作流程的 6 個工作都成功，發布了 5 個 APK、IPA、4 個原始碼壓縮檔（OpenJDK 63 MB、OpenJ9 11 MB、Oneechan runtime 16 MB、OMR 5.6 MB）與說明檔、`SHA256SUMS.txt`【已查證】。
+  - 我從 Releases 下載 IPA、雜湊檔與原始碼說明檔核對：IPA 的 SHA-256 與 `SHA256SUMS.txt` 相符；IPA 的版本是 1.4.0（204）、最低 iOS 26.0，含擴充執行環境（335 個檔案，包括 Java 執行環境映像、擴充主機與 OpenJDK 的授權檔）；說明檔列出 4 個壓縮檔各自的來源與提交。
+  - 原始碼壓縮檔的內容沒有逐一解開檢查；OMR 的壓縮檔與我在這裡試做的大小相同（5,600,528 位元組）。
 
 ## 4. 過程中找到並修正的問題
 
@@ -154,7 +157,7 @@ UI 測試的步驟（`ios/BookmaniaUITests/ExtensionsUITests.swift`）：加入�
 
 ## 7. 在實機上確認的方法
 
-1. 安裝含執行環境的 IPA（GitHub Actions 的「Bookmania-ios-unsigned」建置產物，或之後的發布版本），用自己的 Apple ID 簽章安裝，步驟同 [docs/ios/INSTALL.md](../ios/INSTALL.md)。
+1. 從 [Releases](https://github.com/N09527/bookmania/releases/tag/v1.4.0) 下載 `bookmania-v1.4.0-ios-unsigned.ipa`，用自己的 Apple ID 簽章安裝，步驟同 [docs/ios/INSTALL.md](../ios/INSTALL.md)。Android 請用同一個版本的 APK（同步線上作品需要兩邊都是 1.4.0）。
 2. 「更多 › 擴充執行環境」→「啟動並測試」。請記下啟動秒數、記憶體，或錯誤訊息；App 若結束，重新打開後在同一頁的「執行環境的記錄」複製內容給我。
 3. 「瀏覽 › 擴充套件 › 來源庫 › 加入」，輸入你使用的來源庫網址（Bookmania 不提供）。
 4. 安裝一個擴充；若標示「未受信任」，確認來源後按「信任」。
