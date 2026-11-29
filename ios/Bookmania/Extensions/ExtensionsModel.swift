@@ -21,6 +21,8 @@ final class ExtensionsModel: ObservableObject {
     @Published private(set) var repos: [ExtensionRepo] = []
     @Published private(set) var available: [AvailableExtension] = []
     @Published private(set) var installed: [InstalledExtension] = []
+    /// The sources of the trusted extensions, kept between launches so that Browse lists them before the runtime starts.
+    @Published private(set) var sources: [ExtensionSource] = ExtensionsModel.savedSources()
     /// Installs and updates in progress, by package.
     @Published private(set) var progress: [String: ExtensionProgress] = [:]
     /// The last message for the user: an error, or a toast of an extension.
@@ -66,6 +68,8 @@ final class ExtensionsModel: ObservableObject {
             repos = try await client.repos()
             installed = try await client.installedExtensions().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             available = try await client.availableExtensions()
+            sources = try await client.sources().sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            Self.save(sources)
         } catch {
             message = Self.describe(error)
         }
@@ -186,6 +190,17 @@ final class ExtensionsModel: ObservableObject {
         case .other:
             break
         }
+    }
+
+    private static let sourcesKey = "bookmania_extension_sources"
+
+    private static func savedSources() -> [ExtensionSource] {
+        guard let data = UserDefaults.standard.data(forKey: sourcesKey) else { return [] }
+        return (try? JSONDecoder().decode([ExtensionSource].self, from: data)) ?? []
+    }
+
+    private static func save(_ sources: [ExtensionSource]) {
+        UserDefaults.standard.set(try? JSONEncoder().encode(sources), forKey: sourcesKey)
     }
 
     /// A message for an error of the host or the runtime.

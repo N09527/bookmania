@@ -325,3 +325,25 @@
 "extensions_error_lib" = "這個擴充套件使用的擴充程式庫版本不受支援。";
 "extensions_error_network" = "網路錯誤：%@";
 "browse_extensions_help" = "安裝來源庫提供的擴充套件（Tachiyomi 與 Mihon 的擴充套件），由 App 內建的 Java 虛擬機執行。";
+
+/* 瀏覽來源與線上作品（E-3、E-4）。 */
+"Sources" = "來源";
+"Popular" = "熱門";
+"Latest" = "最新";
+"Listing" = "列表";
+"Reset" = "重設";
+"Search" = "搜尋";
+"Included" = "包含";
+"Excluded" = "排除";
+"Ignored" = "不限";
+"No filters" = "沒有篩選條件";
+"No results" = "沒有結果";
+"Could not load" = "無法載入";
+"End of the chapter" = "這一章結束";
+"Next chapter" = "下一章";
+"online_chapters_count" = "%lld 章";
+"online_no_pages" = "這一章沒有頁面。";
+"online_image_unreadable" = "無法讀取這張圖片。";
+"The runtime's log" = "執行環境的記錄";
+"extension_runtime_log_help" = "虛擬機最近兩次啟動的訊息。無法啟動或啟動後 App 結束時，可以把這裡的內容複製給開發者。";
+"extension_runtime_log_empty" = "還沒有記錄。";

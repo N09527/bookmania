@@ -78,3 +78,10 @@
 "extensions_error_lib" = "This extension uses a version of the extensions library that is not supported.";
 "extensions_error_network" = "Network error: %@";
 "browse_extensions_help" = "Install the extensions that repos offer (Tachiyomi and Mihon extensions); the Java VM built into the app runs them.";
+
+/* Browsing sources and online works (E-3, E-4). */
+"online_chapters_count" = "%lld chapters";
+"online_no_pages" = "This chapter has no pages.";
+"online_image_unreadable" = "This image cannot be read.";
+"extension_runtime_log_help" = "The messages of the VM's last two starts. When it does not start, or the app ends after it started, this is what to copy for the developer.";
+"extension_runtime_log_empty" = "Nothing logged yet.";

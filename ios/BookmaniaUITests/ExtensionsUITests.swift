@@ -1,7 +1,8 @@
 import XCTest
 
-/// Browse › Extensions with Bookmania's test extension (docs/extensions-and-sync/design.md, E-2), as a person uses it:
-/// adds the test repo, installs the extension, trusts its signer, and sees it installed and trusted. The repo and the
+/// Browse › Extensions with Bookmania's test extension (docs/extensions-and-sync/design.md, E-2 to E-4), as a person
+/// uses it: adds the test repo, installs the extension and trusts its signer (E-2); browses the source's popular list
+/// and searches it (E-3); opens a work's details and chapters, and reads a chapter's pages (E-4). The repo and the
 /// extension's data come from the local test server of ios/Tools/test-extension (https://127.0.0.1:8443, with a test
 /// CA the simulator trusts), started by .github/workflows/ios.yml; nothing here reaches a real website. The
 /// extension's HTTP requests go through the app (URLSession), so the server's log shows them. Needs a build with the
@@ -13,9 +14,11 @@ final class ExtensionsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    func testAddTheTestRepoInstallAndTrust() throws {
+    func testInstallBrowseAndRead() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // The runtime also writes the process's stderr to its cache folder (ios-ui-test.sh reports it).
+        app.launchEnvironment["BM_EXTENSION_STDERR"] = "1"
         app.launch()
 
         let browse = app.tabBars.buttons["Browse"]
@@ -64,6 +67,42 @@ final class ExtensionsUITests: XCTestCase {
         require(XCTWaiter().wait(for: [gone], timeout: 120) == .completed, "still not trusted", app)
         require(element(app, containing: "Bookmania Test").exists, "the installed extension is not listed", app)
         step("trusted")
+
+        // E-3: the source is listed in Browse; its popular list and a search come from the test server.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let source = element(app, containing: "Bookmania Test")
+        require(source.waitForExistence(timeout: 30), "the test source is not listed in Browse", app)
+        source.tap()
+        require(element(app, containing: "Bookmania Test One").waitForExistence(timeout: 120), "the popular list did not load", app)
+        require(element(app, containing: "Bookmania Test Two").exists, "the popular list is incomplete", app)
+        step("popular listed")
+        let search = app.searchFields.firstMatch
+        require(search.waitForExistence(timeout: 10), "no search field", app)
+        search.tap()
+        search.typeText("third\n")
+        let found = element(app, containing: "Third Test Work")
+        require(found.waitForExistence(timeout: 120), "the search found nothing", app)
+        step("search found")
+
+        // E-4: the work's details and chapters, and a chapter's pages in the online reader.
+        found.tap()
+        require(element(app, containing: "Test Author").waitForExistence(timeout: 120), "the details did not load", app)
+        let chapter = element(app, containing: "Chapter 1")
+        require(chapter.waitForExistence(timeout: 60), "the chapters did not load", app)
+        step("details and chapters")
+        chapter.tap()
+        let indicator = app.staticTexts["online_reader_page"]
+        require(indicator.waitForExistence(timeout: 120), "the reader shows no pages", app)
+        require(indicator.label == "1 / 3", "the reader is not at page 1 of 3: \(indicator.label)", app)
+        // The first image is shown once its download ends: no spinner and no error.
+        let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 0"), object: app.activityIndicators)
+        require(XCTWaiter().wait(for: [loaded], timeout: 120) == .completed, "the first page's image did not load", app)
+        require(!element(app, containing: "This image cannot be read").exists, "the first page's image is unreadable", app)
+        step("page 1 shown")
+        app.swipeLeft()
+        let second = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "2 / 3"), object: indicator)
+        require(XCTWaiter().wait(for: [second], timeout: 30) == .completed, "swiping did not turn to page 2", app)
+        step("page 2 shown")
         report(app)
     }
 

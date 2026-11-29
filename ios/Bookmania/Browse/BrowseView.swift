@@ -5,6 +5,7 @@ import SwiftUI
 /// extensions, run by the embedded Java VM).
 struct BrowseView: View {
     @EnvironmentObject private var library: LibraryModel
+    @ObservedObject private var extensions = ExtensionsModel.shared
     private let hasExtensions = ExtensionRuntime.shared.isIncluded
 
     var body: some View {
@@ -28,6 +29,21 @@ struct BrowseView: View {
                         }
                     } footer: {
                         Text("browse_extensions_help")
+                    }
+                    if !extensions.sources.isEmpty {
+                        Section("Sources") {
+                            ForEach(extensions.sources) { source in
+                                NavigationLink {
+                                    SourceBrowseView(source: source)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(verbatim: source.name)
+                                        Text(verbatim: ExtensionsView.languageName(source.lang))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
