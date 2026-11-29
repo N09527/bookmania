@@ -6,7 +6,7 @@
   - 【二手】＝只從搜尋結果的摘要得知，原始頁面在這個環境打不開。
   - 【推論】＝由事實推導、沒有實測。
   - 【建議】＝我的提案，要等你決定。
-- 狀態：你在 11/28 回覆了第 5 節的問題（結果在第 5 節末尾）。依你的決定，先做 WebDAV 同步（第 6 節的 S-1～S-3），再做 iOS 的擴充來源（E-1 起）。同步的格式規格在 [sync-format.md](./sync-format.md)。
+- 狀態：你在 11/28 回覆了第 5 節的問題（結果在第 5 節末尾）。依你的決定，先做 WebDAV 同步（第 6 節的 S-1～S-3，1.3.0），再做 iOS 的擴充來源（E-1～E-5，見 [extensions-report.md](./extensions-report.md)）。同步的格式規格在 [sync-format.md](./sync-format.md)。
 
 ## 範圍
 
@@ -137,6 +137,8 @@ Tachimanga 的網站與 App Store 頁面，在這個環境無法連線（網域�
 
 Android 版已經有 Yōkai 的擴充功能。README 寫著 Bookmania 沒有針對它測試過。這次不改它，只在第 3 節的同步裡讓線上作品也能同步。
 
+E-5 的結果：Android 的同步原本略過別台裝置加入、本機沒有的線上作品；現在會建立一筆尚未初始化的作品，打開作品頁時向來源取得資料（見 [extensions-report.md](./extensions-report.md) 第 2.5 節）。
+
 ## 3. WebDAV 同步（Android 與 iOS）
 
 ### 3.1 同步什麼（依你在第 5 節第 3 題的回覆「全部」）
@@ -239,6 +241,6 @@ App 只接受 HTTPS 的伺服器網址。
 | S-1 | 同步核心：格式、合併、WebDAV 用戶端與流程，Kotlin 與 Swift 各一份；共用的測試資料 | 兩邊的單元測試；在這裡用測試用 WebDAV 伺服器做交叉測試。**已完成** |
 | S-2 | Android：設定畫面、密碼加密保存、開始／離開閱讀時同步、書櫃與設定、書檔、離線排隊 | 單元測試；模擬器上操作。**已完成**，見 [sync-report.md](./sync-report.md) |
 | S-3 | iOS：同上；發布 1.3.0 | 單元測試、GitHub 編譯；實機由你確認。**已完成（iOS App 只確認了編譯）**，見 [sync-report.md](./sync-report.md) |
-| E-1 | iOS 擴充的執行環境：在 GitHub 上建出 iOS 版虛擬機並裝進 App | 你在實機上確認能啟動 |
-| E-2～E-5 | 擴充管理、瀏覽與搜尋、線上閱讀、書櫃／備份／同步整合 | 模擬器介面測試（自製的測試擴充）；實機由你確認 |
+| E-1 | iOS 擴充的執行環境：在 GitHub 上建出 iOS 版虛擬機並裝進 App | 你在實機上確認能啟動。**實作完成，模擬器上驗證過；實機未驗證**，見 [extensions-report.md](./extensions-report.md) |
+| E-2～E-5 | 擴充管理、瀏覽與搜尋、線上閱讀、書櫃／備份／同步整合 | 模擬器介面測試（自製的測試擴充）；實機由你確認。**實作完成**；結果見 [extensions-report.md](./extensions-report.md) 第 3 節 |
 

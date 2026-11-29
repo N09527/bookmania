@@ -4,6 +4,28 @@ Bookmania 的版本從 1.0.0 開始。分出來之前的變更，見 Yōkai 在�
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號依 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [Unreleased]
+
+iPhone／iPad 版可以在 App 內加入擴充來源：App 內建 Java 虛擬機（Eclipse OpenJ9，只用直譯器）與 Oneechan 的擴充主機，執行 Tachiyomi 系的擴充。仍是測試版，**還沒有在實機上測試過**；報告見 [docs/extensions-and-sync/extensions-report.md](./docs/extensions-and-sync/extensions-report.md)。Bookmania 不內建任何來源庫。
+
+### 新增（iPhone／iPad）
+
+- 「瀏覽 › 擴充套件」：加入與移除來源庫；安裝、更新、解除安裝擴充；簽署者與來源庫不符時，要你確認後才信任。
+- 網站要求 Cloudflare 驗證時，App 打開驗證頁讓你通過，之後自動重試。
+- 來源：熱門、最新、搜尋、篩選、來源設定。
+- 作品頁與章節清單；線上閱讀（左右滑動翻頁、下一章）。
+- 線上作品可以加入書櫃與分類，「最新」列出它們的閱讀記錄與新章節；書櫃的重新整理會向來源取得新章節。
+- 備份與 WebDAV 同步也包含線上作品（與 Android 版互通）。
+- 「更多 › 擴充執行環境」：啟動測試、記憶體與執行環境的記錄；「開放原始碼授權」列出執行環境的元件。
+
+### 變更（Android）
+
+- WebDAV 同步：別台裝置（包括 iPhone／iPad）加入、這台還沒有的線上作品，現在也會加入書櫃；打開作品頁時向來源取得資料與章節。
+
+### 授權
+
+- IPA 含 OpenJDK 類別庫（GPL-2.0 與 Classpath Exception）、Eclipse OpenJ9 與 OMR（多重授權，選用 Apache-2.0）、Oneechan runtime 與 Suwayomi-Server（MPL-2.0）。發布時附上它們的原始碼，見 [docs/extensions-and-sync/licenses.md](./docs/extensions-and-sync/licenses.md)。
+
 ## [1.3.0] - 2026-11-28
 
 Android 版與 iPhone／iPad 版可以透過你自己的 WebDAV 伺服器（只限 HTTPS）同步書櫃、閱讀進度、設定與書檔。使用方式見 [docs/extensions-and-sync/sync-guide.md](./docs/extensions-and-sync/sync-guide.md)，驗證結果見 [docs/extensions-and-sync/sync-report.md](./docs/extensions-and-sync/sync-report.md)。Android 版在模擬器上測試過；iPhone／iPad 版**只確認了編譯，還沒有執行過**。
