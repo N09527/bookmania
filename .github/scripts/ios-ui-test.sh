@@ -36,6 +36,9 @@ results=$( (grep -o 'BM_UI_RESULT: .*' "$log" || true) | sed 's/^BM_UI_RESULT: /
   | awk 'BEGIN{ORS="%0A"}{print}')
 if [ -n "${BM_UI_SERVER_LOG:-}" ] && [ -f "$BM_UI_SERVER_LOG" ]; then
   results="${results}test server:%0A$(head -40 "$BM_UI_SERVER_LOG" | awk 'BEGIN{ORS="%0A"}{print}')"
+  # The requests of the work behind the Cloudflare-like check (server.py, CHECKED).
+  checks=$( (grep -E '^(check|cleared) ' "$BM_UI_SERVER_LOG" || true) | head -20 | awk 'BEGIN{ORS="%0A"}{print}')
+  results="${results}check:%0A${checks:-(none)%0A}"
 fi
 outcome=$( (grep -E "^Test Case .*(passed|failed|skipped)|\*\* TEST (SUCCEEDED|FAILED) \*\*" "$log" || true) | tail -5 \
   | awk 'BEGIN{ORS="%0A"}{print}')

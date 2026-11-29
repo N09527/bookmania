@@ -209,6 +209,7 @@ final class ExtensionsModel: ObservableObject {
             switch hostError.code {
             case "UNTRUSTED": return NSLocalizedString("extensions_error_untrusted", comment: "")
             case "UNSUPPORTED_LIB": return NSLocalizedString("extensions_error_lib", comment: "")
+            case "CLOUDFLARE": return NSLocalizedString("extensions_error_cloudflare", comment: "")
             case "NETWORK", "TIMEOUT", "HTTP":
                 return String(format: NSLocalizedString("extensions_error_network", comment: ""), hostError.message)
             default: return hostError.message.isEmpty ? hostError.code : hostError.message

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The test server of Bookmania's test extension (docs/extensions-and-sync/design.md, E-2 to E-4): an HTTPS server on
 127.0.0.1 that serves the test repo (index.json and test.jar from build.sh) and the fixed test data that the extension
-reads (BookmaniaTestSource.java): three works, their chapters, and generated page images. Nothing here is a real
-website. Each request is logged on stdout.
+reads (BookmaniaTestSource.java): three works, their chapters, and generated page images; the third work is behind a
+check like Cloudflare's (CHECKED). Nothing here is a real website. Each request is logged on stdout.
 
   server.py OUT CERT KEY [PORT]
     OUT        build.sh's folder (index.json, test.jar)
@@ -26,6 +26,18 @@ WORKS = [
     ("w3", "Third Test Work", "Test Author", "A third work, found by searching for 'third'.", 2, 1),
 ]
 PAGES = 3
+
+# The third work is behind a check like Cloudflare's (E-2): its details, chapters and pages need the clearance cookie
+# that the check page's script sets. Without it the answer is a 403 with Cloudflare's marks and a "Just a moment..."
+# page, as Cloudflare's; the app shows it, takes the cookie, gives it to the extension host and asks again.
+CHECKED = ("/manga/w3", "/chapters/w3", "/pages/w3-")
+CLEARANCE = "cf_clearance=bookmania-test"
+CHECK_PAGE = b"""<!DOCTYPE html><html><head><title>Just a moment...</title></head><body>
+<p>Bookmania's test check (it only looks like Cloudflare's)</p>
+<script>
+document.cookie = "cf_clearance=bookmania-test; path=/; max-age=3600; secure";
+setTimeout(function () { location.reload(); }, 500);
+</script></body></html>"""
 
 
 def png(width, height, rgb):
@@ -66,6 +78,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(url.query)
         path = url.path
         page = int(query.get("page", ["1"])[0] or 1)
+        if path.startswith(CHECKED):
+            if CLEARANCE not in (self.headers.get("Cookie") or ""):
+                sys.stdout.write("check %s (no clearance cookie)\n" % path)
+                sys.stdout.flush()
+                # (send_response_only: no Server header of the Python server's own besides Cloudflare's.)
+                self.send_response_only(403)
+                self.send_header("Server", "cloudflare")
+                self.send_header("cf-mitigated", "challenge")
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(CHECK_PAGE)))
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(CHECK_PAGE)
+                return
+            sys.stdout.write("cleared %s\n" % path)
+            sys.stdout.flush()
         if path in ("/index.json", "/test.jar"):
             name = path.lstrip("/")
             with open(os.path.join(self.out, name), "rb") as f:

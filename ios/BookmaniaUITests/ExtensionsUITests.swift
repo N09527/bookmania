@@ -105,8 +105,14 @@ final class ExtensionsUITests: XCTestCase {
         require(found.waitForExistence(timeout: 120), "the search found nothing", app)
         step("search found")
 
-        // E-4: the work's details and chapters, and a chapter's pages in the online reader.
+        // E-4: the work's details and chapters, and a chapter's pages in the online reader. The test server puts this
+        // work behind a check like Cloudflare's (E-2): the check shows in a window of its own and closes once its
+        // script set the clearance cookie; the details come with the request sent again. (The window can be gone
+        // before it is seen: the server's log, in the report, shows the check.)
         found.tap()
+        if app.descendants(matching: .any)["cloudflare_help"].waitForExistence(timeout: 30) {
+            step("Cloudflare-like check shown")
+        }
         require(element(app, containing: "Test Author").waitForExistence(timeout: 120), "the details did not load", app)
         let chapter = element(app, containing: "Chapter 1")
         require(chapter.waitForExistence(timeout: 60), "the chapters did not load", app)

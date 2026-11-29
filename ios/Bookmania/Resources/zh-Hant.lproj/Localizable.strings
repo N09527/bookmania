@@ -350,3 +350,5 @@
 "backup_restored_online" = "已還原 %lld 部線上來源的作品。";
 "source_setting_refused" = "來源沒有接受這項設定。";
 "No settings" = "沒有設定";
+"cloudflare_help" = "這個網站要確認你是真人（Cloudflare）。如果出現勾選框或問題，請完成它；通過後這個視窗會自動關閉。";
+"extensions_error_cloudflare" = "沒有完成網站的 Cloudflare 驗證，請再試一次。";

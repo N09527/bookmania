@@ -87,3 +87,5 @@
 "extension_runtime_log_empty" = "Nothing logged yet.";
 "backup_restored_online" = "Restored %lld works of online sources.";
 "source_setting_refused" = "The source did not take this setting.";
+"cloudflare_help" = "This site checks that you are a person (Cloudflare). If it shows a box or a question, complete it: this window closes by itself once the check passed.";
+"extensions_error_cloudflare" = "The site's Cloudflare check was not completed. Try again.";
