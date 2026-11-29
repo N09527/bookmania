@@ -128,8 +128,9 @@ class AndroidSyncAdapter(
             var manga = mangaRepository.getMangaByUrlAndSource(url, source)
             if (manga == null) {
                 // A local work arrives with its folder name; its book files follow with the file sync. An online
-                // work needs its source and details, which this sync does not carry yet.
-                if (source != LocalSource.ID) continue
+                // work (added on another device, iOS included) arrives with its url as its title and is not
+                // initialized, so its page asks the source for its details and chapters when it is opened, and the
+                // library update asks for its chapters; the progress of its chapters applies once they are listed.
                 val created = Manga.create(url, url, source)
                 created.id = mangaRepository.insert(created) ?: continue
                 manga = created
