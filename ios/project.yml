@@ -88,6 +88,11 @@ targets:
         SWIFT_OBJC_BRIDGING_HEADER: Bookmania/Extensions/Runtime/Bookmania-Bridging-Header.h
         # The script that bundles the extension runtime reads the runtime's package outside the target's files.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # The embedded VM's code has to be in the app's executable (an MH_EXECUTE image): only then does the runtime's
+        # OpenJ9 take java.home from -Djava.home (jvm-ios/patches/openj9/openj9-static-vm-in-executable.patch).
+        # Elsewhere it looks for its libraries next to the image it is in, does not find libomrsig there and exits.
+        # Xcode otherwise puts a Debug build's code in Bookmania.debug.dylib (for previews), as the UI tests run it.
+        ENABLE_DEBUG_DYLIB: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
   # UI tests in the simulator (.github/scripts/ios-ui-test.sh); not part of the app's build.

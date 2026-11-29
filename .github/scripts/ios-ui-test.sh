@@ -54,6 +54,12 @@ report_logs() {
       echo "::warning title=Javacore $(basename "$f")::$( (grep -E '^(1TISIGINFO|1TIDATETIME|1XMCURTHDINFO|3XMTHREADINFO |4XESTACKTRACE)' "$f" || true) | head -40 | cut -c1-300 | awk 'BEGIN{ORS="%0A"}{print}')"
     done
   fi
+  # Where the app's code is: the executable's Mach-O type, and a debug dylib next to it if Xcode made one (the
+  # embedded VM needs its code in the executable, see project.yml).
+  local app="$out/derived/Build/Products/Debug-iphonesimulator/Bookmania.app"
+  if [ -d "$app" ]; then
+    echo "::notice title=Built app::$(file "$app/Bookmania" | sed 's#.*/##' | cut -c1-200)%0A$( (ls "$app" | grep -E '\.dylib$' || echo 'no dylib next to the executable') | awk 'BEGIN{ORS="%0A"}{print}')"
+  fi
   local reports
   reports=$(find ~/Library/Logs/DiagnosticReports -name 'Bookmania*' -newer "$out/started" 2>/dev/null | head -2 || true)
   for f in $reports; do
