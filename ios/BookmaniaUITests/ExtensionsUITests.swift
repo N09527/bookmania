@@ -81,12 +81,13 @@ final class ExtensionsUITests: XCTestCase {
         // narrower ones. The setting is the library's too.
         let firstCell = button(app, containing: "Bookmania Test One")
         let atFirst = firstCell.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 2, velocity: 1)
+        app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
         require(waitUntil(15) { firstCell.frame.width > atFirst * 1.2 },
                 "spreading two fingers did not widen the covers (\(atFirst) -> \(firstCell.frame.width))", app)
         step("spread: \(Int(atFirst)) -> \(Int(firstCell.frame.width)) pt")
         let spread = firstCell.frame.width
-        app.scrollViews.firstMatch.pinch(withScale: 0.5, velocity: -1)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        app.scrollViews.firstMatch.pinch(withScale: 0.4, velocity: -1)
         require(waitUntil(15) { firstCell.frame.width < spread * 0.85 },
                 "closing two fingers did not narrow the covers (\(spread) -> \(firstCell.frame.width))", app)
         step("closed: \(Int(spread)) -> \(Int(firstCell.frame.width)) pt")
@@ -168,7 +169,7 @@ final class ExtensionsUITests: XCTestCase {
         let inLibrary = libraryCell.frame.width
         require(abs(inLibrary - sourceWidth) < 30,
                 "the library's covers are not the size the source's pinch left (\(inLibrary), \(sourceWidth))", app)
-        app.scrollViews.firstMatch.pinch(withScale: 2, velocity: 1)
+        app.scrollViews.firstMatch.pinch(withScale: 1.6, velocity: 1)
         require(waitUntil(15) { libraryCell.frame.width > inLibrary * 1.2 },
                 "spreading two fingers did not widen the library's covers (\(inLibrary) -> \(libraryCell.frame.width))", app)
         step("library spread: \(Int(inLibrary)) -> \(Int(libraryCell.frame.width)) pt")
