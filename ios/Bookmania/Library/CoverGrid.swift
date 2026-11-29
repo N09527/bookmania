@@ -30,7 +30,6 @@ enum CoverGrid {
 struct CoverGridScrollView<Content: View>: View {
     @ObservedObject private var grid = CoverGridModel.shared
     private let content: ([GridItem]) -> Content
-    @State private var width: CGFloat = 0
     @State private var scale: CGFloat = 1
     @State private var anchor: UnitPoint = .center
     @State private var pinch: Pinch?
@@ -48,27 +47,24 @@ struct CoverGridScrollView<Content: View>: View {
     }
 
     var body: some View {
-        let columns = GridSize.columns(grid.gridSize, width: Double(width))
-        ScrollView {
-            if width > 0 {
+        // The width in the same layout pass (a measurement reported afterwards left the grid empty in the UI test).
+        GeometryReader { proxy in
+            let width = Double(proxy.size.width)
+            let columns = GridSize.columns(grid.gridSize, width: width)
+            ScrollView {
                 content(Array(repeating: GridItem(.flexible(), spacing: CoverGrid.spacing, alignment: .top), count: columns))
             }
+            .scaleEffect(scale, anchor: anchor)
+            .simultaneousGesture(magnify(columns: columns, width: width))
         }
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
-            width = newWidth
-        }
-        .scaleEffect(scale, anchor: anchor)
-        .simultaneousGesture(magnify(columns: columns))
         .sensoryFeedback(.selection, trigger: ticks)
     }
 
-    private func magnify(columns: Int) -> some Gesture {
+    private func magnify(columns: Int, width: Double) -> some Gesture {
         MagnifyGesture()
             .onChanged { value in
                 var current = pinch
-                    ?? Pinch(columns: columns, stepColumns: GridSize.stepColumns(width: Double(width)), target: columns)
+                    ?? Pinch(columns: columns, stepColumns: GridSize.stepColumns(width: width), target: columns)
                 if pinch == nil { anchor = value.startAnchor }
                 // The covers follow the fingers, a little past the smallest and the largest step at most.
                 let smallest = Double(current.columns) / Double(current.stepColumns.max() ?? current.columns)
