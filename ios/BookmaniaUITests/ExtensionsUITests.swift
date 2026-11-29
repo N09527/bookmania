@@ -87,7 +87,9 @@ final class ExtensionsUITests: XCTestCase {
         step("spread: \(Int(atFirst)) -> \(Int(firstCell.frame.width)) pt")
         let spread = firstCell.frame.width
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        app.scrollViews.firstMatch.pinch(withScale: 0.4, velocity: -1)
+        // Closing on the cover in the right column: a pinch over the whole grid starts its fingers at the screen's
+        // edges, and the one at the left edge goes to the navigation's swipe back [inferred: the close did nothing].
+        button(app, containing: "Bookmania Test Two").pinch(withScale: 0.4, velocity: -1)
         require(waitUntil(15) { firstCell.frame.width < spread * 0.85 },
                 "closing two fingers did not narrow the covers (\(spread) -> \(firstCell.frame.width))", app)
         step("closed: \(Int(spread)) -> \(Int(firstCell.frame.width)) pt")
