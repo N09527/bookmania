@@ -75,9 +75,9 @@ org.jetbrains.kotlinx	kotlinx-serialization-protobuf-jvm	1.11.0	Apache-2.0	Apach
 org.jetbrains	annotations	23.0.0	The Apache Software License, Version 2.0	The Apache Software License, Version 2.0	-	-	-
 org.jsoup	jsoup	1.23.2	The MIT License	The MIT License	-	jar	META-INF_jsoup_LICENSE
 org.mozilla	rhino	1.9.1	Mozilla Public License, Version 2.0	Mozilla Public License, Version 2.0	https://repo1.maven.org/maven2/org/mozilla/rhino/1.9.1/rhino-1.9.1-sources.jar	https://raw.githubusercontent.com/mozilla/rhino/Rhino1_9_1_Release/LICENSE.txt https://raw.githubusercontent.com/mozilla/rhino/Rhino1_9_1_Release/NOTICE.txt	LICENSE.txt NOTICE.txt
-org.ow2.asm	asm-analysis	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/master/LICENSE.txt	LICENSE.txt
-org.ow2.asm	asm-commons	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/master/LICENSE.txt	LICENSE.txt
-org.ow2.asm	asm-tree	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/master/LICENSE.txt	LICENSE.txt
-org.ow2.asm	asm-util	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/master/LICENSE.txt	LICENSE.txt
-org.ow2.asm	asm	9.9.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/master/LICENSE.txt	LICENSE.txt
+org.ow2.asm	asm-analysis	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_10_1/LICENSE.txt	LICENSE.txt
+org.ow2.asm	asm-commons	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_10_1/LICENSE.txt	LICENSE.txt
+org.ow2.asm	asm-tree	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_10_1/LICENSE.txt	LICENSE.txt
+org.ow2.asm	asm-util	9.10.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_10_1/LICENSE.txt	LICENSE.txt
+org.ow2.asm	asm	9.9.1	BSD-3-Clause	BSD-3-Clause	-	https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_9_1/LICENSE.txt	LICENSE.txt
 org.slf4j	slf4j-api	2.0.20	MIT	MIT	-	jar	META-INF_LICENSE.txt

@@ -26,7 +26,6 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -39,7 +38,7 @@ NAMES = ("license", "licence", "notice", "copyright", "copying")
 # version used.
 SOURCES = {
     "com.twelvemonkeys": "https://raw.githubusercontent.com/haraldk/TwelveMonkeys/twelvemonkeys-{v}/LICENSE.txt",
-    "org.ow2.asm": "https://gitlab.ow2.org/asm/asm/-/raw/master/LICENSE.txt",
+    "org.ow2.asm": "https://gitlab.ow2.org/asm/asm/-/raw/ASM_{vu}/LICENSE.txt",
     "org.antlr:antlr4-runtime": "https://raw.githubusercontent.com/antlr/antlr4/{v}/LICENSE.txt",
     # The project's licence (its Java runtime's sources carry the same BSD text, with the years 2005-2009).
     "org.antlr:antlr-runtime": "https://raw.githubusercontent.com/antlr/antlr3/master/tool/LICENSE.txt",
@@ -98,26 +97,33 @@ ELECTED = {
 }
 
 # The host's own code and what it is built from, besides the libraries: (folder, name, licence, declared, url, linking,
-# licence files in RUNTIME). {runtime}, {suwayomi} and {android} are filled in with their versions.
+# licence files in RUNTIME as (path, name to give it)). Each folder also gets the full text of the licences in TEXTS
+# that its files are partly under (the last field).
 COMPONENTS = [
     ("oneechan-runtime", "Oneechan runtime", "MPL-2.0",
-     "MPL-2.0 (files derived from other projects keep their licences and say so in their headers; see NOTICE)",
+     "MPL-2.0 for Oneechan's own code; files derived from other projects keep their licences and say so in their "
+     "headers, among them Apache-2.0 files of the Android Open Source Project, Tachiyomi and dex2jar (see NOTICE)",
      "https://github.com/leros1337/oneechan-runtime",
      "The extension host (host/oneechan-host.jar), run by the embedded Java VM; the scripts that build the VM and the "
      "patches they apply to OpenJ9, OMR and the OpenJDK class library",
-     ["LICENSE", "NOTICE"]),
-    ("suwayomi-server", "Suwayomi-Server", "MPL-2.0", "MPL-2.0",
+     [("LICENSE", "LICENSE"), ("NOTICE", "NOTICE")], ["Apache-2.0.txt"]),
+    ("suwayomi-server", "Suwayomi-Server", "MPL-2.0 and Apache-2.0",
+     "MPL-2.0 (LICENSE); its Android compatibility layer (AndroidCompat, from TachiWeb-Server) has Apache-2.0 files "
+     "of the Android Open Source Project, Andy Bao, Square and others, and its Tachiyomi code (eu.kanade.tachiyomi) is "
+     "Apache-2.0, Copyright 2015 Javier Tomás (LICENSE-eu.kanade.tachiyomi), as their headers say",
      "https://github.com/Suwayomi/Suwayomi-Server",
-     "Its AndroidCompat layer and extension loading code, compiled into the extension host jar together with the "
-     "runtime's modified copies (overlays, MPL-2.0); AndroidCompat includes Apache-2.0 files of the Android Open Source "
-     "Project (see Android API)",
-     ["extension-host/vendor/suwayomi/LICENSE"]),
+     "Its AndroidCompat layer and the Tachiyomi source API and extension loading code of its server, compiled into the "
+     "extension host jar together with the runtime's modified copies (overlays)",
+     [("extension-host/vendor/suwayomi/LICENSE", "LICENSE"),
+      ("extension-host/vendor/suwayomi/server/src/main/kotlin/eu/kanade/tachiyomi/LICENSE",
+       "LICENSE-eu.kanade.tachiyomi")], ["Apache-2.0.txt"]),
     ("android-api", "Android API (Android Open Source Project)", "Apache-2.0", "Apache-2.0",
      "https://android.googlesource.com/platform/frameworks/base",
      "Stub classes of the Android 11 API generated from frameworks/base api/current.txt, and Android classes copied "
      "into AndroidCompat and the runtime's android-compat (for example android.graphics.ColorMatrix), in the extension "
      "host jar",
-     ["extension-host/android-stubs/api/LICENSE", "extension-host/android-stubs/api/NOTICE"]),
+     [("extension-host/android-stubs/api/LICENSE", "LICENSE"), ("extension-host/android-stubs/api/NOTICE", "NOTICE")],
+     []),
 ]
 
 
@@ -132,20 +138,24 @@ def lookup(table, g, a):
     return []
 
 
+def curl(*args):
+    """curl's output, or None when the request fails (after retries) or the server answers with an error. Downloads go
+    through curl rather than urllib: some servers (gitlab.ow2.org) answer urllib with a bot check page instead of the
+    file."""
+    result = subprocess.run(["curl", "-sfL", "--retry", "3", "--max-time", "120", *args], capture_output=True)
+    return result.stdout if result.returncode == 0 else None
+
+
 def get(url):
-    try:
-        with urllib.request.urlopen(url, timeout=60) as r:
-            return r.read()
-    except Exception:
-        return None
+    data = curl(url)
+    # A page in place of a file (a login or bot check): not a licence.
+    if data is not None and re.match(rb"\s*<(!doctype html|html)", data[:200], re.IGNORECASE):
+        sys.exit(f"{url} answered with an HTML page, not the file")
+    return data
 
 
 def exists(url):
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=60) as r:
-            return r.status == 200
-    except Exception:
-        return False
+    return curl("-I", "-o", "/dev/null", url) is not None
 
 
 def local(g, a, v, ext):
@@ -229,7 +239,7 @@ def toml(fields):
     return "".join(f"{k} = {quote(v)}\n" for k, v in fields)
 
 
-def components(runtime, out):
+def components(runtime, out, texts):
     """The COMPONENTS, with their versions from the runtime's checkout."""
     commit = git("-C", runtime, "rev-parse", "HEAD")
     suwayomi = git("-C", runtime, "ls-tree", "HEAD", "extension-host/vendor/suwayomi").split()[2]
@@ -241,11 +251,14 @@ def components(runtime, out):
         "suwayomi-server": f"commit {suwayomi[:12]} (the runtime's submodule extension-host/vendor/suwayomi)",
         "android-api": f"{tag} (commit {aosp[:12]})",
     }
-    for folder, name, licence, declared_as, url, linking, files in COMPONENTS:
+    for folder, name, licence, declared_as, url, linking, files, full in COMPONENTS:
         target = os.path.join(out, folder)
         os.makedirs(target)
-        for path in files:
-            shutil.copyfile(os.path.join(runtime, path), os.path.join(target, os.path.basename(path)))
+        for path, as_name in files:
+            shutil.copyfile(os.path.join(runtime, path), os.path.join(target, as_name))
+        for text in full:
+            with open(os.path.join(target, text), "wb") as f:
+                f.write(texts[text])
         with open(os.path.join(target, "component.toml"), "w") as f:
             f.write(toml([("name", name), ("version", versions[folder]), ("license", licence),
                           ("declared", declared_as), ("url", url), ("linking", linking)]))
@@ -260,10 +273,14 @@ def main():
     text = open(deps_file).read()
     deps = sorted(set(m.group(1) + ":" + (m.group(3) or m.group(2))
                       for m in re.finditer(r"([\w.-]+:[\w.-]+):([\w.+-]+)(?: -> ([\w.+-]+))?", text)))
+    texts = {name: get(url) for name, url in TEXTS.items()}
+    failed = [name for name, data in texts.items() if not data]
+    if failed:
+        sys.exit(f"could not download {', '.join(failed)}")
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(out)
-    components(runtime, out)
+    components(runtime, out, texts)
     host = os.path.join(out, "host")
     os.makedirs(host)
     rows, unchosen = [], []
@@ -304,12 +321,9 @@ def main():
                 sys.exit(f"{g}:{a}:{v} is used under {used}, but has no sources jar at {source}")
         rows.append((g, a, v, " | ".join(licences), used or "-", source, origin or "-",
                      " ".join(sorted(n.replace("/", "_") for n in files)) or "-"))
-    texts = {}
-    for name, url in TEXTS.items():
-        texts[name] = get(url)
-        if texts[name]:
-            with open(os.path.join(host, name), "wb") as f:
-                f.write(texts[name])
+    for name, data in texts.items():
+        with open(os.path.join(host, name), "wb") as f:
+            f.write(data)
     with open(os.path.join(host, "index.tsv"), "w") as f:
         f.write("group\tname\tversion\tdeclared licence\tused under\tsource code\tfiles from\tfiles\n")
         for row in rows:
@@ -324,12 +338,9 @@ def main():
     for r in rows:
         if r[5] != "-":
             print(f"  source code of {r[0]}:{r[1]}:{r[2]} ({r[4]}): {r[5]}")
-    failed = [name for name, data in texts.items() if not data]
-    if failed or unchosen:
+    if unchosen:
         for u in unchosen:
             print(f"  no licence chosen (add it to ELECTED): {u}")
-        for name in failed:
-            print(f"  could not download {name} ({TEXTS[name]})")
         sys.exit(1)
 
 
