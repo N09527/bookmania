@@ -1,10 +1,10 @@
 package eu.kanade.tachiyomi.widget
 
 import android.content.Context
+import android.graphics.PointF
 import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
 import androidx.core.content.edit
 import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.core.view.doOnNextLayout
@@ -17,8 +17,10 @@ import eu.kanade.tachiyomi.ui.library.LibraryItem
 import eu.kanade.tachiyomi.util.system.dpToPx
 import eu.kanade.tachiyomi.util.system.pxToDp
 import eu.kanade.tachiyomi.util.system.rootWindowInsetsCompat
+import eu.kanade.tachiyomi.util.view.numberOfRowsForValue
 import yokai.domain.ui.UiPreferences
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -59,65 +61,107 @@ class AutofitRecyclerView @JvmOverloads constructor(context: Context, attrs: Att
     }
 
     /**
-     * Pinching the grid (Bookmania): spreading the fingers makes the covers larger and pinching makes them smaller,
-     * a step of the grid size setting at a time (GridSizeSteps); this gets +1 or -1 for each step. While two fingers
-     * pinch, the list does not scroll and no item is pressed. Null: no pinching (lists).
+     * Pinching the grid (Bookmania): while two fingers pinch, the covers follow them; when one of them is lifted, the
+     * grid snaps to the step of the grid size whose covers come nearest (GridSizeSteps.snapSpan). This gets the number
+     * of covers in a row it snapped to and the rows of all the steps (stepSpans), when that differs from the grid's.
+     * From the moment a second finger touches the grid, the list does not scroll and no item is pressed. Null: no
+     * pinching (lists).
      */
-    var onPinchStep: ((Int) -> Unit)? = null
+    var onPinchEnd: ((span: Int, spans: List<Int>) -> Unit)? = null
 
-    /** True from the moment two fingers start pinching until the last finger is up. */
+    /** True from the moment a second finger touches the grid until the last finger is up. */
     var isPinching = false
         private set
 
+    /** The two fingers are pinching (until one of them is lifted). */
+    private var pinchFollowing = false
+    private var pinchPointers = -1 to -1
+    private var pinchStartDistance = 0f
     private var pinchScale = 1f
-    private val scaleDetector = ScaleGestureDetector(
-        context,
-        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
-                pinchScale = 1f
-                return onPinchStep != null
-            }
+    private var pinchSpan = 0
+    private var pinchTarget = 0
+    private var pinchSpans = emptyList<Int>()
 
-            override fun onScale(detector: ScaleGestureDetector): Boolean {
-                pinchScale *= detector.scaleFactor
-                val direction = when {
-                    pinchScale >= GridSizeSteps.PINCH_RATIO -> 1
-                    pinchScale <= 1f / GridSizeSteps.PINCH_RATIO -> -1
-                    else -> 0
-                }
-                if (direction != 0) {
-                    pinchScale = 1f
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onPinchStep?.invoke(direction)
-                }
-                return true
-            }
-        },
-    ).apply {
-        // Only two fingers: a double tap and drag (quick scale) stays a tap and a scroll.
-        isQuickScaleEnabled = false
-    }
+    /** The number of covers in a row at each step of the grid size (GridSizeSteps), at this width. */
+    fun stepSpans(): List<Int> = (GridSizeSteps.MIN..GridSizeSteps.MAX).map { width.numberOfRowsForValue(it.toFloat()) }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (onPinchStep == null && !isPinching) return super.dispatchTouchEvent(ev)
-        scaleDetector.onTouchEvent(ev)
-        if (scaleDetector.isInProgress && !isPinching) {
-            isPinching = true
-            // The scroll or press that the first finger started ends here, and the views around the grid
-            // (pull to refresh, sheets) leave the rest of the gesture to it.
-            val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
-            super.dispatchTouchEvent(cancel)
-            cancel.recycle()
-            parent?.requestDisallowInterceptTouchEvent(true)
+        if (onPinchEnd == null && !isPinching) return super.dispatchTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> if (!isPinching && ev.pointerCount == 2 && width > 0) startPinch(ev)
+            MotionEvent.ACTION_MOVE -> if (pinchFollowing) followPinch(ev)
+            MotionEvent.ACTION_POINTER_UP -> if (pinchFollowing) {
+                val lifted = ev.getPointerId(ev.actionIndex)
+                if (lifted == pinchPointers.first || lifted == pinchPointers.second) endPinch(snap = true)
+            }
+            MotionEvent.ACTION_CANCEL -> if (pinchFollowing) endPinch(snap = false)
         }
         if (isPinching) {
             // The rest of the gesture, until the last finger is up, belongs to the pinch.
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+                if (pinchFollowing) endPinch(snap = ev.actionMasked == MotionEvent.ACTION_UP)
                 isPinching = false
             }
             return true
         }
         return super.dispatchTouchEvent(ev)
+    }
+
+    private fun startPinch(ev: MotionEvent) {
+        isPinching = true
+        // Whatever the first finger started (a scroll, a press, the long press that selects a cover) ends here, and
+        // the views around the grid (pull to refresh, sheets) leave the rest of the gesture to it.
+        val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        parent?.requestDisallowInterceptTouchEvent(true)
+
+        pinchPointers = ev.getPointerId(0) to ev.getPointerId(1)
+        val (a, b) = fingers(ev) ?: return
+        pinchStartDistance = hypot(a.x - b.x, a.y - b.y).coerceAtLeast(1f)
+        pivotX = (a.x + b.x) / 2
+        pivotY = (a.y + b.y) / 2
+        pinchSpans = stepSpans()
+        pinchSpan = managerSpanCount
+        pinchTarget = pinchSpan
+        pinchScale = 1f
+        pinchFollowing = true
+    }
+
+    private fun followPinch(ev: MotionEvent) {
+        val (a, b) = fingers(ev) ?: return
+        // The covers follow the fingers, a little past the smallest and the largest step at most.
+        val smallest = pinchSpan / pinchSpans.max().toFloat()
+        val largest = pinchSpan / pinchSpans.min().toFloat()
+        pinchScale = (hypot(a.x - b.x, a.y - b.y) / pinchStartDistance).coerceIn(smallest * .85f, largest * 1.15f)
+        scaleX = pinchScale
+        scaleY = pinchScale
+        val target = GridSizeSteps.snapSpan(pinchSpan, pinchScale, pinchSpans)
+        if (target != pinchTarget) {
+            // A tick each time the size it would snap to changes.
+            pinchTarget = target
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+    }
+
+    private fun endPinch(snap: Boolean) {
+        pinchFollowing = false
+        animate().scaleX(1f).scaleY(1f).setDuration(150L).start()
+        if (snap && pinchTarget != pinchSpan) onPinchEnd?.invoke(pinchTarget, pinchSpans)
+    }
+
+    /**
+     * Where the two pinching fingers are on the screen: the events come in the grid's own coordinates, which the
+     * grid's scale (the covers following the fingers) would otherwise take back out.
+     */
+    private fun fingers(ev: MotionEvent): Pair<PointF, PointF>? {
+        val first = ev.findPointerIndex(pinchPointers.first)
+        val second = ev.findPointerIndex(pinchPointers.second)
+        if (first < 0 || second < 0) return null
+        val onScreen = MotionEvent.obtain(ev).apply { transform(matrix) }
+        val points = PointF(onScreen.getX(first), onScreen.getY(first)) to PointF(onScreen.getX(second), onScreen.getY(second))
+        onScreen.recycle()
+        return points
     }
 
     var managerSpanCount: Int

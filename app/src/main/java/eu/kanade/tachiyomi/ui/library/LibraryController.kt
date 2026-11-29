@@ -840,7 +840,7 @@ open class LibraryController(
     fun handleGeneralEvent(event: MotionEvent) {
         if (presenter.showAllCategories) return
         if (event.actionMasked == MotionEvent.ACTION_DOWN) pinchGesture = false
-        if (!pinchGesture && event.pointerCount > 1 && binding.libraryGridRecycler.recycler.onPinchStep != null) {
+        if (!pinchGesture && event.pointerCount > 1 && binding.libraryGridRecycler.recycler.onPinchEnd != null) {
             pinchGesture = true
             val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
             catGestureDetector?.onTouchEvent(cancel)
@@ -1017,16 +1017,18 @@ open class LibraryController(
             useStaggered(preferences, uiPreferences)
             if (libraryLayout == LibraryItem.LAYOUT_LIST) {
                 spanCount = 1
-                onPinchStep = null
+                onPinchEnd = null
                 updatePaddingRelative(
                     start = 0,
                     end = 0,
                 )
             } else {
                 setGridSize(preferences)
-                // Pinching the covers: the grid size setting, a step at a time (the flow below lays it out again).
-                onPinchStep = { direction ->
-                    GridSizeSteps.next(preferences.gridSize().get(), direction)?.let { preferences.gridSize().set(it) }
+                // Pinching the covers: the grid size setting snaps to a step (the flow below lays the grid out again).
+                onPinchEnd = { span, spans ->
+                    val gridSize = preferences.gridSize().get()
+                    GridSizeSteps.gridSizeFor(gridSize, span, spans)?.takeIf { it != gridSize }
+                        ?.let { preferences.gridSize().set(it) }
                 }
                 updatePaddingRelative(
                     start = 5.dpToPx,

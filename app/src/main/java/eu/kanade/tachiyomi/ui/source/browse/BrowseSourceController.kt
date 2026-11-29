@@ -274,9 +274,10 @@ open class BrowseSourceController(bundle: Bundle) :
         } else {
             (binding.catalogueView.inflate(R.layout.manga_recycler_autofit) as AutofitRecyclerView).apply {
                 setGridSize(preferences)
-                // Pinching the covers: the grid size setting (shared with the library), a step at a time.
-                onPinchStep = { direction ->
-                    GridSizeSteps.next(preferences.gridSize().get(), direction)?.let {
+                // Pinching the covers: the grid size setting (shared with the library) snaps to a step.
+                onPinchEnd = { span, spans ->
+                    val gridSize = preferences.gridSize().get()
+                    GridSizeSteps.gridSizeFor(gridSize, span, spans)?.takeIf { it != gridSize }?.let {
                         preferences.gridSize().set(it)
                         setGridSize(preferences)
                     }
