@@ -33,6 +33,7 @@ Android 上的電子書閱讀器，為中文的直排與橫排排版而做。
 
 - 透過你自己的 WebDAV 伺服器（只限 HTTPS），在 Android 與 iPhone／iPad 之間同步書櫃、閱讀進度、設定與書檔。線上來源的作品也會同步（1.4.0 起）。
 - 開始閱讀前取得最新進度，離開閱讀時送出進度。
+- 也可以和 [Readify](https://github.com/N09527/Readify) 交換兩邊都有的書的已讀、進度與漫畫頁數（1.5.0 起；文字書的位置是近似值），見 [說明](./docs/extensions-and-sync/readify.md)。
 - 資料只會傳到你設定的伺服器。設定方式見 [使用說明](./docs/extensions-and-sync/sync-guide.md)。
 
 ### 安全與隱私
@@ -43,7 +44,7 @@ Android 上的電子書閱讀器，為中文的直排與橫排排版而做。
 
 ### 沿用自 Yōkai 的功能
 
-書櫃與分類、本機來源、漫畫（圖片）閱讀器、備份與還原等，都沿用自 Yōkai。漫畫閱讀器的捲曲翻頁與雙頁中縫陰影是 Bookmania 加上的。
+書櫃與分類、本機來源、漫畫（圖片）閱讀器、備份與還原等，都沿用自 Yōkai。漫畫閱讀器的捲曲翻頁與雙頁中縫陰影是 Bookmania 加上的；書櫃與來源的封面可以用兩指縮放，放開時吸附到最接近的一段大小（1.5.0 起）。
 
 Yōkai 原有的線上來源擴充與追蹤服務仍在 App 中，但 Bookmania 沒有針對它們做測試。
 
@@ -56,7 +57,7 @@ Yōkai 原有的線上來源擴充與追蹤服務仍在 App 中，但 Bookmania 
 
 ### iOS 版（測試版）
 
-iPhone 與 iPad 版在 [ios/](./ios)，需要 iOS／iPadOS 26 以上。1.2.0 起包含設計說明列出的全部功能：文字閱讀器與排版設定、閱讀位置、書櫃與分類、圖片閱讀器、與 Android 版互通的備份；但還沒有在實機上測試過。1.3.0 加上 WebDAV 同步，這部分只確認了編譯，還沒有執行過。1.4.0 加上擴充來源：App 內建 Java 虛擬機，在 App 內安裝 Tachiyomi 系的擴充，瀏覽、搜尋、線上閱讀，線上作品可以加入書櫃、備份與同步（IPA 因此約 80 MB）；只在模擬器上測試過，見 [擴充來源的報告](./docs/extensions-and-sync/extensions-report.md)。1.1.0 起，[Releases](https://github.com/N09527/bookmania/releases) 的每個版本也附上 iOS 的測試版 `bookmania-v版本-ios-unsigned.ipa`。它沒有簽章，要用自己的 Apple ID 側載安裝，步驟見 [docs/ios/INSTALL.md](./docs/ios/INSTALL.md)；設計與進度見 [docs/ios/](./docs/ios)。
+iPhone 與 iPad 版在 [ios/](./ios)，需要 iOS／iPadOS 26 以上。1.2.0 起包含設計說明列出的全部功能：文字閱讀器與排版設定、閱讀位置、書櫃與分類、圖片閱讀器、與 Android 版互通的備份；但還沒有在實機上測試過。1.3.0 加上 WebDAV 同步，這部分只確認了編譯，還沒有執行過。1.4.0 加上擴充來源：App 內建 Java 虛擬機，在 App 內安裝 Tachiyomi 系的擴充，瀏覽、搜尋、線上閱讀，線上作品可以加入書櫃、備份與同步（IPA 因此約 80 MB）；只在模擬器上測試過，見 [擴充來源的報告](./docs/extensions-and-sync/extensions-report.md)。1.5.0 加上封面的兩指縮放與和 Readify 交換閱讀進度。1.1.0 起，[Releases](https://github.com/N09527/bookmania/releases) 的每個版本也附上 iOS 的測試版 `bookmania-v版本-ios-unsigned.ipa`。它沒有簽章，要用自己的 Apple ID 側載安裝，步驟見 [docs/ios/INSTALL.md](./docs/ios/INSTALL.md)；設計與進度見 [docs/ios/](./docs/ios)。
 
 ## 從原始碼建置
 

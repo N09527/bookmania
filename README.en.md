@@ -33,6 +33,7 @@ An ebook reader for Android, made for Chinese text in vertical and horizontal wr
 
 - Through your own WebDAV server (HTTPS only), the library, reading progress, settings and book files are kept in sync between Android and iPhone/iPad. Works of online sources are synced too (from 1.4.0 on).
 - A book takes the newest progress when it opens and sends its progress when it is left.
+- Progress can also be exchanged with [Readify](https://github.com/N09527/Readify) for the books both apps have: read state, progress and comic pages (from 1.5.0 on; text positions are approximate), see the [notes](./docs/extensions-and-sync/readify.md) (Chinese).
 - Data goes only to the server you set. See the [guide](./docs/extensions-and-sync/sync-guide.md) (Chinese).
 
 ### Security and privacy
@@ -43,7 +44,7 @@ An ebook reader for Android, made for Chinese text in vertical and horizontal wr
 
 ### Features from Yōkai
 
-The library and categories, the local source, the comic (image) reader, backup and restore, and more come from Yōkai. Page curl and the fold's shadow for double pages in the comic reader were added by Bookmania.
+The library and categories, the local source, the comic (image) reader, backup and restore, and more come from Yōkai. Page curl and the fold's shadow for double pages in the comic reader were added by Bookmania, and so was pinching the covers of the library's and the sources' grids, which snap to the nearest size when the fingers are lifted (from 1.5.0 on).
 
 Yōkai's online source extensions and trackers are still in the App, but Bookmania has not tested them.
 
@@ -56,7 +57,7 @@ Yōkai's online source extensions and trackers are still in the App, but Bookman
 
 ### iOS version (test builds)
 
-The iPhone and iPad version is in [ios/](./ios) and needs iOS/iPadOS 26 or later. From 1.2.0 on it has everything its design lists: the text reader and its typesetting settings, reading positions, the library and categories, the image reader, and backups that move between it and the Android version; it has not been tested on a device yet. 1.3.0 adds the WebDAV sync, which has only been built, not run. 1.4.0 adds extension sources: a Java VM inside the app runs Tachiyomi-style extensions installed in the app, for browsing, searching and reading online, and works of online sources can be added to the library, backed up and synced (which makes the IPA about 80 MB); it has been tested in the simulator only, see the [extension sources report](./docs/extensions-and-sync/extensions-report.md) (Chinese). From 1.1.0 on, every release on [Releases](https://github.com/N09527/bookmania/releases) also carries an iOS test build, `bookmania-v<version>-ios-unsigned.ipa`. It is not signed: sideload it with your own Apple ID, see [docs/ios/INSTALL.md](./docs/ios/INSTALL.md) (Chinese); design and progress are in [docs/ios/](./docs/ios).
+The iPhone and iPad version is in [ios/](./ios) and needs iOS/iPadOS 26 or later. From 1.2.0 on it has everything its design lists: the text reader and its typesetting settings, reading positions, the library and categories, the image reader, and backups that move between it and the Android version; it has not been tested on a device yet. 1.3.0 adds the WebDAV sync, which has only been built, not run. 1.4.0 adds extension sources: a Java VM inside the app runs Tachiyomi-style extensions installed in the app, for browsing, searching and reading online, and works of online sources can be added to the library, backed up and synced (which makes the IPA about 80 MB); it has been tested in the simulator only, see the [extension sources report](./docs/extensions-and-sync/extensions-report.md) (Chinese). 1.5.0 adds pinching the covers and exchanging progress with Readify. From 1.1.0 on, every release on [Releases](https://github.com/N09527/bookmania/releases) also carries an iOS test build, `bookmania-v<version>-ios-unsigned.ipa`. It is not signed: sideload it with your own Apple ID, see [docs/ios/INSTALL.md](./docs/ios/INSTALL.md) (Chinese); design and progress are in [docs/ios/](./docs/ios).
 
 ## Building from source
 

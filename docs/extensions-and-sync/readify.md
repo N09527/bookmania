@@ -69,8 +69,42 @@
 
 和 Bookmania 自己的 WebDAV 同步一起：書櫃同步之後處理全部作品；開始閱讀前（在等待上限之內）與離開閱讀後處理那一部作品。
 
-## 3. 測試
+## 3. 實作
 
-- 兩個平台的核心各自測試同一組檔案（`core/sync/src/test/resources/fixtures/readify`）：解析與保留欄位、指紋、認書、新舊判斷、換算、412 重試。
-- 指紋的期望值用 Python 依 Readify 的算法另外算出。
-- 【未驗證】沒有和實際的 Readify App 對過；需要在裝置上確認（見報告）。
+- 核心：Android `core/sync` 的 `Readify.kt`，iOS `BookmaniaCore/Sync/Readify.swift`（同一套規則）。WebDAV 用戶端加了帶 ETag 的下載與 `If-Match` 上傳；iOS 核心另加 SHA-256（沒有外部套件）。
+- Android：「設定 › WebDAV 同步」最下方的開關、Readify 資料夾與上次交換的結果；書的結構（spine、字數）用閱讀器同一套開書與計數。
+- iPhone／iPad：「更多 › WebDAV 同步 › Readify」，同樣的三項。
+- 記錄：交換後的「兩邊各自的狀態」存在同步自己的資料夾（Android `files/sync/readify.json`，iOS `sync/readify.json`）；換伺服器或帳號時與同步的其他記錄一起清除，換 Readify 資料夾時也清除。
+- iOS 的書櫃只列出有過狀態的章節；沒列出的章節當作未讀處理（依 2.3 的規則，這不會把「未讀」寫進 Readify），所以沒在 Bookmania 打開過的書也能取得 Readify 的進度。
+
+## 4. 驗證
+
+### 4.1 單元測試
+
+兩個平台的核心各自讀同一組檔案（`core/sync/src/test/resources/fixtures/readify`）：解析與保留欄位、指紋、認書、新舊判斷、換算、412 重試、沒有 ETag 的伺服器、PDF 與沒列入的作品不配對。指紋的期望值用 Python 依 Readify 的算法另外算出。
+
+| 項目 | 結果 |
+|---|---|
+| Android `ReadifyBridgeTest` | 15 個通過（`core:sync` 共 45 個，1 個需要真的伺服器、照舊略過） |
+| iOS `ReadifyTests` 等 | 18 個通過（Linux）；其中一個用 iOS 真正的 `LibrarySyncAdapter`、本機資料夾與一本真的 EPUB：沒打開過的書取得 Readify 的位置（第 2 章），第二次執行兩邊都不動 |
+
+### 4.2 Android 模擬器對 WebDAV 伺服器
+
+伺服器是這裡的 WsgiDAV（HTTPS，模擬器裝了測試用的 CA，會回 ETag）。在 Readify 資料夾放一份照 Readify 格式寫的 `sync_state.json`（4 筆：漫畫 CBZ、直排 EPUB、橫排 EPUB、一本模擬器沒有的 TXT，加上書籤、設定與兩個 Readify 沒有的欄位）。
+
+| 項目 | 結果 |
+|---|---|
+| 認書 | 3 本：直排 EPUB 用指紋；漫畫與橫排 EPUB 用「檔名不分大小寫＋大小」（這兩本各有一個內容相同、檔名不同的檔案，用檔名分開） |
+| Readify 較新 → Bookmania | 漫畫：已讀、停在第 3 頁（剩餘頁數 1，與閱讀器的記法相同）、閱讀記錄是 Readify 的時間。直排 EPUB：位置換成第 2 章、章內 51.5%；打開閱讀器，停在含「第 61 段」的那一頁（Readify 端設的是第 2 章約第 61 段開頭） |
+| Bookmania 較新 → Readify | 橫排 EPUB：`lastCharOffset` 0 → 776、`readingProgress` 0.05 → 0.139、`lastReadTime` 換成 Bookmania 的閱讀記錄時間 |
+| 其他內容 | 另外 3 筆、書籤、設定、兩個 Readify 沒有的欄位都沒有變；只有 `updatedAtMs` 更新 |
+| 設定畫面 | 顯示「上次與 Readify 交換（…）：對到 3 本，帶進 2 本，寫出 1 本」 |
+| 打開閱讀器後 | 閱讀器開書時重新存了一次位置（同一處，多了精確位置與估計頁數），下一次交換依 2.3 的規則把同一位置寫回 Readify，時間是原值加 1 毫秒 |
+
+模擬器的網路沒有通過系統的連網驗證（環境沒有外網），WorkManager 的背景同步因此不會自己執行，用 `cmd jobscheduler run -f` 強制執行。
+
+### 4.3 沒有驗證的
+
+- 【未驗證】沒有和實際的 Readify App 對過（這裡沒有能執行它的裝置）：Readify 讀到 Bookmania 寫的檔案後的行為、漫畫頁序是否一致、文字位置落在 Readify 的哪一頁，都要在裝置上確認。
+- iPhone／iPad 的 App 畫面與執行時機只確認了建置；交換本身在 Linux 上用 iOS 的核心與書櫃介面測過。
+- `If-Match` 由單元測試確認；WsgiDAV 的實測沒有記錄請求標頭。

@@ -129,3 +129,19 @@ Bookmania 1.3.0 起，Android 版與 iPhone／iPad 版可以透過你自己的 W
 
 - 在每台裝置關閉「使用這個伺服器同步」。
 - 伺服器上的資料不會自動刪除，需要時請自行刪除 `Bookmania/sync-v1/`。
+
+## 6. 與 Readify 交換閱讀進度（1.5.0 起）
+
+Bookmania 可以讀寫 [Readify](https://github.com/N09527/Readify) 放在同一台 WebDAV 伺服器上的同步檔（`sync_state.json`），讓兩個 App 都有的書互通已讀、進度與漫畫頁數。設計與限制見 [readify.md](./readify.md)。
+
+**設定**：
+
+1. 先照第 3 節設定好 Bookmania 的 WebDAV 同步。Readify 也要用同一台伺服器、同一個帳號，並至少同步過一次（伺服器上要先有 `sync_state.json`）。
+2. 打開「與 Readify 交換閱讀進度」（Android：「設定 > WebDAV 同步」最下方；iPhone／iPad：「更多 > WebDAV 同步」的 Readify 段落）。
+3. 「Readify 資料夾」填 Readify 的「遠端資料夾」（預設 `Readify`），位置是相對於 Bookmania 填的伺服器網址。兩個 App 的伺服器網址不同時，填從 Bookmania 的網址到 Readify 資料夾的相對路徑。
+
+**會交換的**：書櫃中本機來源作品的 EPUB、MOBI、AZW3、CBZ、ZIP 檔，而且 Readify 也有同一本（同樣的檔案內容，或同樣的檔名與大小）。已讀、進度、漫畫頁數；文字書的位置是近似值（大約同一頁或相鄰幾頁），MOBI 與 AZW3 只互通進度百分比。
+
+**不會做的**：不在 Readify 新增或刪除書，不改書名、作者、標籤、書籤與設定；Bookmania 也不會因此新增作品。
+
+**注意**：Readify 寫入同步檔時不檢查別人是否剛改過。兩個 App 剛好同時同步，可能有一邊的進度被覆蓋；Bookmania 這邊會檢查，遇到 Readify 剛寫入時重新讀取再做一次。

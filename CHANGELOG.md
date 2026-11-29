@@ -4,6 +4,21 @@ Bookmania 的版本從 1.0.0 開始。分出來之前的變更，見 Yōkai 在�
 
 格式參考 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.1.0/)，版本號依 [語意化版本](https://semver.org/lang/zh-TW/)。
 
+## [1.5.0] - 2026-11-29
+
+書櫃與來源的封面可以用兩指縮放，作品之間的間距加大，換上新的圖示；也可以和 Readify 交換閱讀進度。報告見 [docs/library-grid/report.md](./docs/library-grid/report.md) 與 [docs/extensions-and-sync/readify.md](./docs/extensions-and-sync/readify.md)。Android 版在模擬器上測過；iPhone／iPad 版的縮放在模擬器的 UI 測試中測過，Readify 交換只在 Linux 上測過核心。都**還沒有在實機上測試過**，也還沒有和實際的 Readify App 對過。
+
+### 新增
+
+- 書櫃與來源的封面格狀畫面：兩指捏合或張開，封面跟著手指放大縮小，放開時吸附到最接近的一段（沿用「格狀大小」設定的 8 段）。Android 與書櫃顯示選項的滑桿是同一個設定；iPhone／iPad 存在這台裝置。
+- 與 Readify 交換閱讀進度（WebDAV 同步畫面，預設關閉）：兩個 App 都有的書（EPUB、MOBI、AZW3、CBZ、ZIP）互通已讀、進度與漫畫頁數，文字書的位置是近似值。Bookmania 讀寫 Readify 資料夾裡的 `sync_state.json`，只改兩邊都有的書的進度欄位；上傳時帶 `If-Match`，避免蓋掉 Readify 剛寫入的內容。
+
+### 變更
+
+- 作品之間的間距加大：Android 書櫃相鄰 16 dp（原 12）、來源 12 dp（原 8）；iPhone／iPad 橫 20 pt、直 24 pt。
+- 新的 App 圖示：依參考圖重畫，書放大，左頁是文字、右頁是漫畫。
+- 版本 1.5.0（內部編號 205）。
+
 ## [1.4.0] - 2026-11-29
 
 iPhone／iPad 版可以在 App 內加入擴充來源：App 內建 Java 虛擬機（Eclipse OpenJ9，只用直譯器）與 Oneechan 的擴充主機，執行 Tachiyomi 系的擴充。仍是測試版，**還沒有在實機上測試過**；報告見 [docs/extensions-and-sync/extensions-report.md](./docs/extensions-and-sync/extensions-report.md)。Bookmania 不內建任何來源庫。
@@ -113,6 +128,7 @@ iPhone／iPad 版完成設計說明列的全部階段（iOS-2～iOS-6），仍�
 - Yōkai 的建置版本（standard、dev）、發布管道（beta、nightly）與更新來源。「關於」頁每次打開時向 Yōkai 查詢新版本的檢查不再執行（App 沒有內建更新功能）。
 - 「關於」頁的 Mihon 網站、Discord 與翻譯平台連結。
 
+[1.5.0]: https://github.com/N09527/bookmania/releases/tag/v1.5.0
 [1.4.0]: https://github.com/N09527/bookmania/releases/tag/v1.4.0
 [1.3.0]: https://github.com/N09527/bookmania/releases/tag/v1.3.0
 [1.2.0]: https://github.com/N09527/bookmania/releases/tag/v1.2.0
