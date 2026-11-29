@@ -65,7 +65,7 @@ final class CloudflareSolver {
         }
         webView.load(URLRequest(url: url))
 
-        let store = configuration.websiteDataStore.httpCookieStore
+        let store = webView.configuration.websiteDataStore.httpCookieStore
         let deadline = Date().addingTimeInterval(Self.timeout)
         while Date() < deadline {
             try? await Task.sleep(nanoseconds: 400_000_000)

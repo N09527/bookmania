@@ -97,7 +97,7 @@ Cloudflare 驗證的主機端（2026-11-29）：主機設成由「App」連網�
 |---|---|
 | C 寫的接口測試（直接呼叫 App 的 JNI 接口） | 主機就緒 2.07 秒，記憶體 9 MB → 53 MB；`host.hello` 0.11 秒（提交 `826a36d`）【已查證】 |
 | App 建置（含執行環境的未簽章 IPA） | 成功，IPA 83,763,252 位元組；App 裡的執行環境 144 MB（提交 `4005889`）【已查證】 |
-| UI 測試：「更多 › 擴充執行環境」 | UI_TEST_RUNTIME_PLACEHOLDER |
+| UI 測試：「更多 › 擴充執行環境」（App 本身的 Swift 程式啟動虛擬機） | **通過**：App 內啟動 11.8 秒，主機 0.4 秒回應 `host.hello`，虛擬機「Eclipse OpenJ9 VM 21.0.12.1」（提交 `4ca5c83`，2026-11-29）【已查證】。修正 debug dylib 的問題（第 4 節）之前，App 一啟動虛擬機就結束 |
 | UI 測試：擴充、瀏覽、設定、閱讀、書櫃 | UI_TEST_EXTENSIONS_PLACEHOLDER |
 | UI 測試：模擬的 Cloudflare 驗證（第三部作品） | UI_TEST_CLOUDFLARE_PLACEHOLDER |
 
@@ -132,6 +132,7 @@ UI 測試的步驟（`ios/BookmaniaUITests/ExtensionsUITests.swift`）：加入�
   - 執行環境的 OpenJ9 修補檔只有在虛擬機的程式碼位於主執行檔（`MH_EXECUTE`）時，才改用 `-Djava.home` 找自己的檔案。Xcode 的 Debug 建置預設把 App 的程式碼放在另外的 `Bookmania.debug.dylib`（為了 SwiftUI 預覽），UI 測試用的正是 Debug 建置，所以判斷不成立。
   - 修正：App 關閉 `ENABLE_DEBUG_DYLIB`。C 接口測試是一般的執行檔，Release 建置（發布的 IPA）本來就不用 debug dylib，所以它們不受影響【推論】。
   - UI 測試的報告現在會列出 App 執行檔的 Mach-O 類型，以及旁邊有沒有 dylib。
+- **擴充畫面的動作沒有等待啟動**：UI 測試在虛擬機還在啟動時（這次主機 14 秒後才就緒）就加入來源庫，得到「The extension runtime is not running」。「擴充套件」畫面的每個動作（來源庫的加入、移除、啟用、重新整理，擴充的安裝、更新、解除安裝、信任）現在都先等待啟動完成；其他畫面原本就會等。
 - 更早的修正（快取鍵、授權檔下載）見 E-1 的說明（[licenses.md](./licenses.md) 第 5 節）。
 
 ## 5. 已知的限制與沒有做的事
