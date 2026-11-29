@@ -242,5 +242,5 @@ App 只接受 HTTPS 的伺服器網址。
 | S-2 | Android：設定畫面、密碼加密保存、開始／離開閱讀時同步、書櫃與設定、書檔、離線排隊 | 單元測試；模擬器上操作。**已完成**，見 [sync-report.md](./sync-report.md) |
 | S-3 | iOS：同上；發布 1.3.0 | 單元測試、GitHub 編譯；實機由你確認。**已完成（iOS App 只確認了編譯）**，見 [sync-report.md](./sync-report.md) |
 | E-1 | iOS 擴充的執行環境：在 GitHub 上建出 iOS 版虛擬機並裝進 App | 你在實機上確認能啟動。**實作完成，模擬器上驗證過；實機未驗證**，見 [extensions-report.md](./extensions-report.md) |
-| E-2～E-5 | 擴充管理、瀏覽與搜尋、線上閱讀、書櫃／備份／同步整合 | 模擬器介面測試（自製的測試擴充）；實機由你確認。**實作完成**；結果見 [extensions-report.md](./extensions-report.md) 第 3 節 |
+| E-2～E-5 | 擴充管理、瀏覽與搜尋、線上閱讀、書櫃／備份／同步整合 | 模擬器介面測試（自製的測試擴充）；實機由你確認。**實作完成，模擬器 UI 測試通過；實機未驗證**，見 [extensions-report.md](./extensions-report.md) 第 3 節 |
 
