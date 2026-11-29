@@ -30,8 +30,6 @@ jobs:
     env:
       RUNTIME: ios/Vendor/oneechan-runtime
       JOBS: '4'
-      # Part of the cache key: raise it to build again with the same runtime and Xcode, when what is built changes.
-      BUILD_VERSION: '1'
 
     steps:
       - name: Check out
@@ -53,10 +51,9 @@ jobs:
       - name: Cache key
         id: key
         run: |
-          # The app's workflows compute the same key to restore the package (the runtime's commit is the submodule's).
-          runtime=$(git ls-tree HEAD "$RUNTIME" | awk '{print $3}')
-          xcode=$(xcodebuild -version | head -1 | tr -d ' ')
-          echo "key=ios-jvm-${BUILD_VERSION}-${runtime}-${xcode}" >> "$GITHUB_OUTPUT"
+          # The app's workflows restore the package with the same key.
+          key=$(.github/scripts/ios-embedded-jvm-key.sh)
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the package
         id: cache

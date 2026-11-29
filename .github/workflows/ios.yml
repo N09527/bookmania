@@ -59,7 +59,9 @@ jobs:
 
       - name: Cache key of the embedded JVM
         id: jvm
-        run: echo "key=$(.github/scripts/ios-embedded-jvm-key.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          key=$(.github/scripts/ios-embedded-jvm-key.sh)
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the embedded JVM (built by the iOS JVM workflow)
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -116,7 +118,9 @@ jobs:
 
       - name: Cache key of the embedded JVM
         id: jvm
-        run: echo "key=$(.github/scripts/ios-embedded-jvm-key.sh)" >> "$GITHUB_OUTPUT"
+        run: |
+          key=$(.github/scripts/ios-embedded-jvm-key.sh)
+          echo "key=${key}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the embedded JVM (built by the iOS JVM workflow)
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
