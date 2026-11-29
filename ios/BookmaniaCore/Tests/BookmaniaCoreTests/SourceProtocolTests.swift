@@ -81,4 +81,51 @@ struct SourceProtocolTests {
         #expect(merged.initialized)
         #expect(merged.memo == ["a": .string("1"), "b": .number(2)])
     }
+
+    // MARK: Source settings
+
+    @Test func preferencesFromTheHostsExample() throws {
+        let preferences = try JSONDecoder().decode([SourcePreference].self, from: try fixture("preferences.json"))
+        #expect(preferences.map(\.type) == ["editText", "list", "multiSelectList", "switch", "checkBox"])
+        #expect(preferences[0].stringValue == "http://10.0.0.2:5000")
+        #expect(preferences[0].dialogTitle == "Address")
+        #expect(preferences[1].stringValue == "lq")
+        #expect(preferences[1].entry(for: "lq") == "Low")
+        // Android shows a list's "%s" summary as the chosen entry.
+        #expect(preferences[1].shownSummary == "Low")
+        #expect(preferences[2].stringsValue == ["en", "es"])
+        #expect(!preferences[2].enabled && !preferences[2].isEditable)
+        #expect(preferences[3].boolValue)
+        #expect(!preferences[4].visible)
+        #expect(try tree(JSONEncoder().encode(preferences)) == tree(try fixture("preferences.json")))
+    }
+
+    @Test func aPreferenceWithoutAValueUsesItsDefault() throws {
+        let json = #"[{"type":"switch","key":"a","visible":true,"enabled":true,"default":true},"#
+            + #"{"type":"multiSelectList","key":"b","visible":true,"enabled":true,"entries":[],"entryValues":[],"default":["x"]},"#
+            + #"{"type":"seekBar","key":"c","visible":true,"enabled":true,"value":3}]"#
+        let preferences = try JSONDecoder().decode([SourcePreference].self, from: Data(json.utf8))
+        #expect(preferences[0].boolValue)
+        #expect(preferences[1].stringsValue == ["x"])
+        // A kind this version does not know is shown, not changed.
+        #expect(!preferences[2].isEditable)
+    }
+
+    @Test func settingAPreferenceSendsItsIndexKeyAndValue() async throws {
+        let transport = RecordingTransport(replies: [
+            "source.preferences": try fixture("preferences.json"),
+            "source.setPreference": Data(#"{"accepted":false,"preferences":[]}"#.utf8),
+        ])
+        let client = ExtensionHostClient(transport: transport)
+        #expect(try await client.preferences("42").count == 5)
+        let result = try await client.setPreference("42", index: 3, key: "dataSaver", value: .bool(false))
+        #expect(!result.accepted)
+        let sent = transport.sent
+        #expect(sent.map(\.method) == ["source.preferences", "source.setPreference"])
+        let params = try #require(try JSONSerialization.jsonObject(with: sent[1].params) as? [String: Any])
+        #expect(params["sourceId"] as? String == "42")
+        #expect(params["index"] as? Int == 3)
+        #expect(params["key"] as? String == "dataSaver")
+        #expect(params["value"] as? Bool == false)
+    }
 }

@@ -86,3 +86,4 @@
 "extension_runtime_log_help" = "The messages of the VM's last two starts. When it does not start, or the app ends after it started, this is what to copy for the developer.";
 "extension_runtime_log_empty" = "Nothing logged yet.";
 "backup_restored_online" = "Restored %lld works of online sources.";
+"source_setting_refused" = "The source did not take this setting.";

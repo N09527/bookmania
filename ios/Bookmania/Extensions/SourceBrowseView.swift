@@ -85,11 +85,14 @@ final class SourceBrowseModel: ObservableObject {
 
 struct SourceBrowseView: View {
     @StateObject private var model: SourceBrowseModel
+    @StateObject private var settings: SourcePreferencesModel
     @State private var query = ""
     @State private var showingFilters = false
+    @State private var showingSettings = false
 
     init(source: ExtensionSource) {
         _model = StateObject(wrappedValue: SourceBrowseModel(source: source))
+        _settings = StateObject(wrappedValue: SourcePreferencesModel(source: source))
     }
 
     private let columns = [GridItem(.adaptive(minimum: 104), spacing: 12)]
@@ -146,6 +149,9 @@ struct SourceBrowseView: View {
                         }
                     }
                     Button("Filter", systemImage: "line.3.horizontal.decrease") { showingFilters = true }
+                    if model.source.isConfigurable {
+                        Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                    }
                 } label: {
                     Label("Listing", systemImage: "ellipsis.circle")
                 }
@@ -157,6 +163,19 @@ struct SourceBrowseView: View {
                     showingFilters = false
                     Task { await model.show(.search(query.trimmingCharacters(in: .whitespaces))) }
                 }
+            }
+        }
+        .sheet(isPresented: $showingSettings, onDismiss: {
+            // A setting the source took can change what it lists (a server, a language).
+            if settings.takeChanged() { Task { await model.show(model.listing) } }
+        }) {
+            NavigationStack {
+                SourcePreferencesView(model: settings)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingSettings = false }
+                        }
+                    }
             }
         }
         .task {

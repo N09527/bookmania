@@ -348,3 +348,5 @@
 "extension_runtime_log_help" = "虛擬機最近兩次啟動的訊息。無法啟動或啟動後 App 結束時，可以把這裡的內容複製給開發者。";
 "extension_runtime_log_empty" = "還沒有記錄。";
 "backup_restored_online" = "已還原 %lld 部線上來源的作品。";
+"source_setting_refused" = "來源沒有接受這項設定。";
+"No settings" = "沒有設定";
