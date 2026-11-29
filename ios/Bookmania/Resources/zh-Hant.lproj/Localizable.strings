@@ -353,3 +353,12 @@
 "cloudflare_help" = "這個網站要確認你是真人（Cloudflare）。如果出現勾選框或問題，請完成它；通過後這個視窗會自動關閉。";
 "extensions_error_cloudflare" = "沒有完成網站的 Cloudflare 驗證，請再試一次。";
 "Works of online sources in the library" = "書櫃中線上來源的作品";
+
+/* Readify (More › WebDAV sync › Readify). */
+"Exchange reading progress with Readify" = "與 Readify 交換閱讀進度";
+"Readify folder" = "Readify 資料夾";
+"readify_summary" = "兩個 App 都有的書：已讀、進度、漫畫頁數；文字書的位置是近似值。";
+"readify_info" = "Readify 資料夾位在這個伺服器網址底下，與 Readify 的 WebDAV 設定相同。只更新書的進度，不新增、不刪除。Readify 寫入時不檢查別人是否剛改過，兩個 App 同時同步時，可能有一邊的進度被覆蓋。";
+"readify_last" = "上次與 Readify 交換（%1$@）：對到 %2$lld 本，帶進 %3$lld 本，寫出 %4$lld 本";
+"readify_missing" = "Readify 資料夾裡沒有 sync_state.json（%@）";
+"readify_error" = "與 Readify 交換失敗（%1$@）：%2$@";

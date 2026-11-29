@@ -10,6 +10,8 @@ struct SyncSettingsView: View {
     @State private var enabled = SyncService.shared.isEnabled
     @State private var files = SyncService.shared.syncsFiles
     @State private var wifiOnly = SyncService.shared.filesOnWiFiOnly
+    @State private var readify = SyncService.shared.readifyEnabled
+    @State private var readifyFolder = SyncService.shared.readifyFolder
     @State private var testing = false
     @State private var message: String?
 
@@ -82,7 +84,35 @@ struct SyncSettingsView: View {
             } footer: {
                 Text("sync_info")
             }
+            Section {
+                Toggle(isOn: Binding(get: { readify }, set: {
+                    readify = $0
+                    sync.setReadifyEnabled($0)
+                })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Exchange reading progress with Readify")
+                        Text("readify_summary").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(sync.serverURL.isEmpty)
+                LabeledContent("Readify folder") {
+                    TextField("Readify", text: $readifyFolder)
+                        .multilineTextAlignment(.trailing)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .onSubmit { sync.setReadifyFolder(readifyFolder) }
+                }
+                .disabled(!readify)
+                if let line = readifyLine {
+                    Text(line).font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text(verbatim: "Readify")
+            } footer: {
+                Text("readify_info")
+            }
         }
+        .onDisappear { sync.setReadifyFolder(readifyFolder) }
         .navigationTitle("WebDAV sync")
         .alert(Text("WebDAV sync"), isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("Done") { message = nil }
@@ -107,6 +137,26 @@ struct SyncSettingsView: View {
             lines.append(String(format: NSLocalizedString("sync_file_problems", comment: ""), sync.fileProblems.count, first))
         }
         return lines
+    }
+
+    /// The last exchange with Readify ("<ms>|ok|<paired>|<taken>|<sent>", "<ms>|missing", "<ms>|error|<message>").
+    private var readifyLine: String? {
+        guard let status = sync.readifyStatus else { return nil }
+        let parts = status.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        let when = (Double(parts[0]) ?? 0) / 1000
+        let time = Date(timeIntervalSince1970: when).formatted(.relative(presentation: .named))
+        switch parts.count > 1 ? parts[1] : "" {
+        case "ok":
+            let n = (parts.count > 2 ? parts[2] : "").split(separator: "|").map { Int($0) ?? 0 }
+            return String(format: NSLocalizedString("readify_last", comment: ""), time, n.count > 0 ? n[0] : 0,
+                          n.count > 1 ? n[1] : 0, n.count > 2 ? n[2] : 0)
+        case "missing":
+            return String(format: NSLocalizedString("readify_missing", comment: ""), sync.readifyFolder)
+        case "error":
+            return String(format: NSLocalizedString("readify_error", comment: ""), time, parts.count > 2 ? parts[2] : "")
+        default:
+            return nil
+        }
     }
 
     private func test() {

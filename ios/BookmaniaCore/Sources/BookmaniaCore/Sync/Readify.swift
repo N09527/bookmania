@@ -380,9 +380,10 @@ public final class ReadifyBridge {
         local.read || local.page > 0 || local.locator != nil || local.lastRead > 0
     }
 
-    /// A comic's pages, when the chapter has a page or pages left.
+    /// A comic's pages, when the chapter has a page or pages left: the readers keep the pages left as the pages less
+    /// the page's index (Android's ReaderViewModel: 1 on the last page).
     private static func pages(_ local: Sync.ChapterValue) -> Int? {
-        local.page > 0 || local.left > 0 ? local.page + local.left + 1 : nil
+        local.page > 0 || local.left > 0 ? local.page + local.left : nil
     }
 
     /// One run; nil when Readify's file changed before it could be written (412).
@@ -439,7 +440,9 @@ public final class ReadifyBridge {
         var toReadify: [String] = []
         var kept: [(ReadifyRecord, LocalFile)] = []
         for (record, file) in pairs {
-            guard let kind = kind(record, file), let local = snapshot(file.work).chapters[file.chapter] else { continue }
+            guard let kind = kind(record, file) else { continue }
+            // A chapter with no progress here yet (the iOS store lists only chapters with a state) counts as unread.
+            let local = snapshot(file.work).chapters[file.chapter] ?? Sync.ChapterValue()
             kept.append((record, file))
             let base = baseline.pairs[record.id].flatMap { $0.chapter == file.chapter ? $0 : nil }
             switch direction(record, local, base, now) {
@@ -514,7 +517,7 @@ public final class ReadifyBridge {
         case .comic:
             let pages = Self.pages(local)
             let page = pages.map { min(record.lastPageIndex, $0 - 1) } ?? record.lastPageIndex
-            let left = pages.map { $0 - 1 - page } ?? 0
+            let left = pages.map { $0 - page } ?? 0
             return Sync.ChapterChange(progress: Sync.ProgressChange(read: record.isRead, page: page, left: left), history: history)
         case .epub, .percent:
             let locator = books.text(work: file.folder, path: file.path).flatMap {
@@ -554,4 +557,38 @@ public final class ReadifyBridge {
         out["lastReadTime"] = .int(time)
         return out
     }
+}
+
+/// The local source's text books opened for their structure (BookOpener, BookStats), as the readers open them.
+public final class LocalReadifyBooks: ReadifyBooks {
+    private let files: SyncFileAccess
+
+    public init(files: SyncFileAccess) { self.files = files }
+
+    public func text(work: String, path: String) -> ReadifyText? {
+        let url = files.fileURL(work: work, path: path)
+        guard let source = try? FileSource(url: url),
+              let publication = try? BookOpener.open(source, extension: url.pathExtension.lowercased()) else { return nil }
+        defer { publication.close() }
+        return ReadifyText(hrefs: publication.spine.map(\.href), counts: BookStats.charCounts(publication))
+    }
+}
+
+/// What the exchange with Readify agreed on, in a JSON file (next to the sync's own baselines).
+public final class FileReadifyBaselineStore: ReadifyBaselineStore {
+    private let url: URL
+
+    public init(url: URL) { self.url = url }
+
+    public func load() -> ReadifyBaseline {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(ReadifyBaseline.self, from: $0) } ?? ReadifyBaseline()
+    }
+
+    public func save(_ baseline: ReadifyBaseline) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(baseline).write(to: url, options: .atomic)
+    }
+
+    /// Forgets the pairs (another Readify folder).
+    public func clear() { try? FileManager.default.removeItem(at: url) }
 }

@@ -213,7 +213,7 @@ import Testing
 
     @Test func firstPairingTakesTheNewerProgressEachWay() async throws {
         let s = try Setup(epub: Sync.ChapterValue(page: 3, left: 40, lastRead: 1_764_000_000_000, duration: 77),
-                          comic: Sync.ChapterValue(page: 6, left: 3, lastRead: 1_764_500_000_000))
+                          comic: Sync.ChapterValue(page: 6, left: 4, lastRead: 1_764_500_000_000))
         let result = try await s.sync()
         #expect(result.found)
         #expect(result.matched == 2)
@@ -301,6 +301,7 @@ import Testing
         #expect(Set(result.toBookmania) == [Self.comic, Self.epub])
         #expect(result.toReadify.isEmpty)
         #expect(s.device.chapter(Self.comics, Self.comic)?.page == 8)
+        #expect(s.device.chapter(Self.comics, Self.comic)?.left == 1) // the last of 9 pages: 1 left, as the readers keep it
         #expect(s.device.chapter(Self.comics, Self.comic)?.lastRead == 1_764_550_000_000)
         #expect(try s.book(1)["lastPageIndex"] == .int(8))
         #expect(s.server.ifMatches.count == 1)
@@ -320,5 +321,80 @@ import Testing
         #expect(result.matched == 1)
         #expect(Set(s.store.baseline.pairs.keys) == ["1f0e6a3c-58a4-4e0e-9a51-1b7d1a8f0a01"])
         #expect(s.store.baseline.fingerprints["\(Self.epub)|70000"] != nil)
+    }
+}
+
+/// The app's pieces of the exchange: the books' structure from real files, the baseline file.
+@Suite struct ReadifyAppPartsTests {
+    @Test func aLocalTextBooksStructureIsItsSpineAndCounts() throws {
+        let device = FakeDevice("x")
+        device.files["W/zh-vertical.epub"] = try Data(contentsOf: Fixtures.url("zh-vertical.epub"))
+        device.files["W/comic.cbz"] = ReadifyTests.pattern(100)
+        let text = try #require(LocalReadifyBooks(files: device).text(work: "W", path: "zh-vertical.epub"))
+        #expect(text.hrefs.count == text.counts.count)
+        #expect(text.hrefs.count >= 3)
+        #expect(text.counts.allSatisfy { $0 > 0 })
+        #expect(LocalReadifyBooks(files: device).text(work: "W", path: "comic.cbz") == nil)
+    }
+
+    @Test func theBaselineIsKeptInAFile() {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("readify-\(UUID().uuidString)/readify.json")
+        let store = FileReadifyBaselineStore(url: url)
+        #expect(store.load() == ReadifyBaseline())
+        let baseline = ReadifyBaseline(pairs: ["id": ReadifyPair(chapter: "W/a.epub", readifyTime: 5, local: "false|0|0|", localRead: 3)],
+                                       fingerprints: ["W/a.epub|9": "abc"])
+        store.save(baseline)
+        #expect(FileReadifyBaselineStore(url: url).load() == baseline)
+        store.clear()
+        #expect(store.load() == ReadifyBaseline())
+        try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+    }
+}
+
+/// The exchange with the iOS library itself (LibrarySyncAdapter over a LibraryStore and a local folder) and a real
+/// EPUB: a book never opened here takes Readify's position.
+@Suite struct ReadifyLibraryTests {
+    @Test func aBookNeverOpenedHereTakesReadifysPosition() async throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("readify-library-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let root = tmp.appendingPathComponent("local")
+        let folder = root.appendingPathComponent("直排測試書")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let book = folder.appendingPathComponent("zh-vertical.epub")
+        try Data(contentsOf: Fixtures.url("zh-vertical.epub")).write(to: book)
+        let size = Int64(try Data(contentsOf: book).count)
+
+        let store = LibraryStore(file: nil)
+        let prefs = MemoryPreferenceStore()
+        let adapter = LibrarySyncAdapter(store: store, preferences: prefs, allPreferences: { prefs.values }, localRoot: root,
+                                         directory: tmp.appendingPathComponent("sync"))
+        let server = InMemoryWebDAV()
+        server.collections.insert("Readify")
+        let hash = try Readify.fingerprint(of: book, length: size)
+        let state: [String: Any] = [
+            "schemaVersion": 1, "updatedAtMs": 1, "bookmarks": [], "deletedBookmarkIds": [],
+            "books": [[
+                "id": "r1", "title": "直排", "format": "EPUB", "contentType": "TEXT", "sourceFileName": "other.epub",
+                "fileSizeBytes": size, "contentHash": hash, "lastChapterIndex": 1, "lastCharOffset": 400,
+                "readingProgress": 0.45, "lastReadTime": 1_700_000_000_000, "isRead": false, "hasStartedReading": true,
+            ]],
+        ]
+        server.files["Readify/sync_state.json"] = try JSONSerialization.data(withJSONObject: state)
+        let dav = try WebDAVClient(baseURL: server.base, user: "reader", password: "secret", transport: server)
+        let bridge = ReadifyBridge(dav: dav, folder: ["Readify"], adapter: adapter, files: adapter, books: LocalReadifyBooks(files: adapter),
+                                   store: FileReadifyBaselineStore(url: tmp.appendingPathComponent("sync/readify.json")))
+
+        let work = SyncIds.localWorkKey("直排測試書")
+        let result = try await bridge.sync(works: [work])
+        #expect(result.matched == 1)
+        #expect(result.toBookmania == ["直排測試書/zh-vertical.epub"])
+        let chapter = try #require(store.snapshot.chapters["直排測試書/zh-vertical.epub"])
+        #expect(chapter.lastRead == 1_700_000_000_000)
+        let position = try #require(chapter.position)
+        #expect(position.spine == 1) // Readify's second chapter: the second document with text
+        #expect(position.progression > 0 && position.progression < 0.3)
+        // Nothing changed since: the next run does nothing either way.
+        let again = try await bridge.sync(works: [work])
+        #expect(again.toBookmania.isEmpty && again.toReadify.isEmpty)
     }
 }

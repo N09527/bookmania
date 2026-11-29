@@ -89,3 +89,12 @@
 "source_setting_refused" = "The source did not take this setting.";
 "cloudflare_help" = "This site checks that you are a person (Cloudflare). If it shows a box or a question, complete it: this window closes by itself once the check passed.";
 "extensions_error_cloudflare" = "The site's Cloudflare check was not completed. Try again.";
+
+/* Readify (More › WebDAV sync › Readify). */
+"Exchange reading progress with Readify" = "Exchange reading progress with Readify";
+"Readify folder" = "Readify folder";
+"readify_summary" = "For the books both apps have: read state, progress and comic pages; text positions are approximate.";
+"readify_info" = "Readify's folder is below this server's address, as in Readify's WebDAV settings. Books are only updated, never added or deleted. Readify writes its file without checking whether someone else just changed it: when both apps sync at the same moment, one side's progress can be lost.";
+"readify_last" = "Last exchange with Readify %1$@: %2$lld books paired, %3$lld taken, %4$lld sent";
+"readify_missing" = "No sync_state.json in the Readify folder (%@)";
+"readify_error" = "The exchange with Readify failed (%1$@): %2$@";

@@ -380,7 +380,8 @@ class ReadifyBridge(
         val kept = mutableListOf<Pair<ReadifyRecord, LocalFile>>()
         for ((record, file) in pairs) {
             val kind = kind(record, file) ?: continue
-            val local = snapshot(file.work).chapters[file.chapter] ?: continue
+            // A chapter with no progress here yet (iOS lists only chapters with a state) counts as unread.
+            val local = snapshot(file.work).chapters[file.chapter] ?: ChapterValue()
             kept += record to file
             val base = baseline.pairs[record.id]?.takeIf { it.chapter == file.chapter }
             when (direction(record, local, base, now)) {

@@ -16,6 +16,12 @@ enum SyncSettingsKeys {
     static let lastError = "bookmania_sync_last_error"
     static let conflicts = "bookmania_sync_conflicts"
     static let fileProblems = "bookmania_sync_file_problems"
+    /// Also exchanges reading progress with Readify's sync file (docs/extensions-and-sync/readify.md).
+    static let readifyEnabled = "bookmania_readify_enabled"
+    /// Readify's folder, below the server address (default "Readify").
+    static let readifyFolder = "bookmania_readify_folder"
+    /// The last exchange with Readify: "<ms>|ok|<paired>|<taken>|<sent>", "<ms>|missing" or "<ms>|error|<message>".
+    static let readifyLast = "bookmania_readify_last"
 }
 
 extension Notification.Name {
@@ -40,6 +46,8 @@ final class SyncService: ObservableObject {
     @Published private(set) var lastError: String?
     @Published private(set) var conflicts: [String] = []
     @Published private(set) var fileProblems: [String] = []
+    /// The last exchange with Readify (SyncSettingsKeys.readifyLast).
+    @Published private(set) var readifyStatus: String?
 
     static let pullTimeout: UInt64 = 5_000_000_000
     static let debounce: UInt64 = 15_000_000_000
@@ -65,6 +73,8 @@ final class SyncService: ObservableObject {
         let library: SyncEngine
         let files: SyncEngine
         let adapter: LibrarySyncAdapter
+        /// When the exchange with Readify is on.
+        let readify: ReadifyBridge?
     }
 
     private init() {
@@ -73,6 +83,7 @@ final class SyncService: ObservableObject {
         lastError = defaults.string(forKey: SyncSettingsKeys.lastError)
         conflicts = defaults.stringArray(forKey: SyncSettingsKeys.conflicts) ?? []
         fileProblems = defaults.stringArray(forKey: SyncSettingsKeys.fileProblems) ?? []
+        readifyStatus = defaults.string(forKey: SyncSettingsKeys.readifyLast)
     }
 
     // MARK: Settings
@@ -83,6 +94,29 @@ final class SyncService: ObservableObject {
     var syncsFiles: Bool { defaults.object(forKey: SyncSettingsKeys.files) as? Bool ?? true }
     var filesOnWiFiOnly: Bool { defaults.object(forKey: SyncSettingsKeys.filesWiFiOnly) as? Bool ?? true }
     var isConfigured: Bool { isEnabled && !serverURL.isEmpty }
+    var readifyEnabled: Bool { defaults.bool(forKey: SyncSettingsKeys.readifyEnabled) }
+    var readifyFolder: String { defaults.string(forKey: SyncSettingsKeys.readifyFolder) ?? "Readify" }
+
+    private var readifyStore: FileReadifyBaselineStore {
+        FileReadifyBaselineStore(url: AppPaths.support.appendingPathComponent("sync/readify.json"))
+    }
+
+    func setReadifyEnabled(_ on: Bool) {
+        defaults.set(on, forKey: SyncSettingsKeys.readifyEnabled)
+        engines = nil
+        if on { requestLibrarySync() }
+    }
+
+    /// Another Readify folder is another file: its books are paired again.
+    func setReadifyFolder(_ folder: String) {
+        let folder = folder.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard folder != readifyFolder else { return }
+        defaults.set(folder.isEmpty ? nil : folder, forKey: SyncSettingsKeys.readifyFolder)
+        readifyStore.clear()
+        readifyStatus = nil
+        defaults.removeObject(forKey: SyncSettingsKeys.readifyLast)
+        engines = nil
+    }
 
     /// Saves the server and account. Another server or account starts the sync over on this device.
     func saveAccount(url: String, user: String, password: String) -> Bool {
@@ -132,7 +166,9 @@ final class SyncService: ObservableObject {
         lastError = nil
         conflicts = []
         fileProblems = []
-        for key in [SyncSettingsKeys.lastSync, SyncSettingsKeys.lastError, SyncSettingsKeys.conflicts, SyncSettingsKeys.fileProblems] {
+        readifyStatus = nil
+        for key in [SyncSettingsKeys.lastSync, SyncSettingsKeys.lastError, SyncSettingsKeys.conflicts, SyncSettingsKeys.fileProblems,
+                    SyncSettingsKeys.readifyLast] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -154,7 +190,7 @@ final class SyncService: ObservableObject {
 
     private func currentEngines() throws -> Engines {
         let password = SyncKeychain.password() ?? ""
-        let key = [serverURL, user, password, filesOnWiFiOnly ? "wifi" : "any"].joined(separator: "\n")
+        let key = [serverURL, user, password, filesOnWiFiOnly ? "wifi" : "any", readifyEnabled ? readifyFolder : "-"].joined(separator: "\n")
         if let engines, engines.key == key { return engines }
         let info = Bundle.main.infoDictionary
         let device = Sync.DeviceInfo(id: deviceId, name: UIDevice.current.name, platform: "ios",
@@ -163,8 +199,13 @@ final class SyncService: ObservableObject {
         let dav = try WebDAVClient(baseURL: serverURL, user: user, password: password, transport: URLSessionTransport())
         let fileDav = try WebDAVClient(baseURL: serverURL, user: user, password: password,
                                        transport: URLSessionTransport(session: URLSessionTransport.makeSession(expensive: !filesOnWiFiOnly)))
+        let folder = readifyFolder.split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let readify = readifyEnabled
+            ? ReadifyBridge(dav: dav, folder: folder.isEmpty ? ["Readify"] : folder, adapter: adapter, files: adapter,
+                            books: LocalReadifyBooks(files: adapter), store: readifyStore)
+            : nil
         let made = Engines(key: key, library: SyncEngine(dav: dav, device: device, adapter: adapter),
-                           files: SyncEngine(dav: fileDav, device: device, adapter: adapter), adapter: adapter)
+                           files: SyncEngine(dav: fileDav, device: device, adapter: adapter), adapter: adapter, readify: readify)
         engines = made
         return made
     }
@@ -278,6 +319,7 @@ final class SyncService: ObservableObject {
         let done = await withBackgroundTime {
             await self.run { e in try await e.library.syncLibrary(libraryWorks: works) }
         }
+        if done != nil { await exchangeWithReadify(Array(works)) }
         if done != nil, files { await syncFiles() }
     }
 
@@ -309,7 +351,10 @@ final class SyncService: ObservableObject {
         guard isConfigured else { return }
         let work = Self.work(of: chapter)
         readingWork = work
-        let task = Task { _ = await self.run { e in try await e.library.syncWork(work, push: false) } }
+        let task = Task {
+            _ = await self.run { e in try await e.library.syncWork(work, push: false) }
+            await self.exchangeWithReadify([work])
+        }
         await waitAtMost(Self.pullTimeout, for: task)
     }
 
@@ -341,10 +386,31 @@ final class SyncService: ObservableObject {
     private func push(_ work: String) {
         guard isConfigured else { return }
         Task {
-            _ = await withBackgroundTime {
-                await self.run { e in try await e.library.syncWork(work, push: true) }
+            await withBackgroundTime {
+                _ = await self.run { e in try await e.library.syncWork(work, push: true) }
+                await self.exchangeWithReadify([work])
             }
         }
+    }
+
+    /// The exchange with Readify's sync file for the local works among `works` (readify.md), after the sync's own. Its
+    /// outcome is kept for the settings screen; a failure does not fail the sync.
+    private func exchangeWithReadify(_ works: [String]) async {
+        let local = works.filter { SyncIds.localFolder($0) != nil }
+        guard readifyEnabled, !local.isEmpty else { return }
+        let status = await run { e -> String in
+            guard let bridge = e.readify else { return "" }
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            do {
+                let r = try await bridge.sync(works: local)
+                return r.found ? "\(now)|ok|\(r.matched)|\(r.toBookmania.count)|\(r.toReadify.count)" : "\(now)|missing"
+            } catch {
+                return "\(now)|error|\((error as? SyncError)?.message ?? error.localizedDescription)"
+            }
+        }
+        guard let status, !status.isEmpty else { return }
+        readifyStatus = status
+        defaults.set(status, forKey: SyncSettingsKeys.readifyLast)
     }
 
     /// Runs `body` with time to finish if the app goes to the background meanwhile.
