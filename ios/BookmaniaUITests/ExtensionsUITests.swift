@@ -113,9 +113,9 @@ final class ExtensionsUITests: XCTestCase {
         step("details and chapters")
 
         // E-5: in the library (there are no categories, so it is added at once).
-        let add = app.buttons["Add to library"]
-        require(add.waitForExistence(timeout: 10), "no Add to library button", app)
-        add.tap()
+        let addToLibrary = app.buttons["Add to library"]
+        require(addToLibrary.waitForExistence(timeout: 10), "no Add to library button", app)
+        addToLibrary.tap()
         require(app.buttons["In library"].waitForExistence(timeout: 10), "the work was not added to the library", app)
         step("added to the library")
         chapter.tap()
