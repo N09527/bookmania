@@ -141,10 +141,25 @@ final class ExtensionRuntime: ExtensionTransport, @unchecked Sendable {
         try await client.initialize(HostInitParams(nativeNet: true, webView: false))
     }
 
+    /// The runtime's log (the VM's messages, the shim's steps, an exit or abort of the VM) of this start, and of the
+    /// one before it (kept, so that it can be read after the app ended).
+    static var logs: [URL] {
+        let cache = Paths.app.cache
+        return [cache.appendingPathComponent("vm.log"), cache.appendingPathComponent("vm.previous.log")]
+    }
+
     private func startVM() async throws {
         let paths = Paths.app
         for folder in [paths.data, paths.cache, paths.temporary] {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        let logs = Self.logs
+        try? FileManager.default.removeItem(at: logs[1])
+        try? FileManager.default.moveItem(at: logs[0], to: logs[1])
+        bm_jvm_set_log(logs[0].path)
+        // The UI tests ask for the process's stderr too (the extension host's Java stack traces go there).
+        if ProcessInfo.processInfo.environment["BM_EXTENSION_STDERR"] != nil {
+            freopen(paths.cache.appendingPathComponent("stderr.log").path, "a", stderr)
         }
         let options = try Self.options(paths)
         let config = try JSONSerialization.data(withJSONObject: [

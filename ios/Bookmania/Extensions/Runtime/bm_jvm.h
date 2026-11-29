@@ -25,6 +25,10 @@ typedef struct {
 /// 1 when this build of the app contains the VM.
 int bm_jvm_included(void);
 
+/// Also writes the VM's messages, and its exit or abort, to the file at `path` (appended), from now on. Call it before
+/// bm_jvm_start; without it they go to stderr only.
+void bm_jvm_set_log(const char *path);
+
 /// Starts the VM with `options` (JavaVMOption strings) and the host with `config` (JSON), once. Waits until the host
 /// has started. Returns 0, or -1 with a message in `error`.
 int bm_jvm_start(const char *const *options, int option_count, const uint8_t *config, size_t config_length,

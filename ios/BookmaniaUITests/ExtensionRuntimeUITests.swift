@@ -12,6 +12,8 @@ final class ExtensionRuntimeUITests: XCTestCase {
     func testStartAndSayHello() throws {
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // The runtime also writes the process's stderr to its cache folder (ios-ui-test.sh reports it).
+        app.launchEnvironment["BM_EXTENSION_STDERR"] = "1"
         app.launch()
 
         let more = app.tabBars.buttons["More"]

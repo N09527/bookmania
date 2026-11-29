@@ -22,6 +22,8 @@ if [ -n "${BM_UI_ROOT_CERT:-}" ]; then
   xcrun simctl keychain "$udid" add-root-cert "$BM_UI_ROOT_CERT"
 fi
 log="$out/test.log"
+# Crash reports written after this are the test's.
+touch "$out/started"
 set +e
 xcodebuild test -project ios/Bookmania.xcodeproj -scheme Bookmania -configuration Debug \
   -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "$out/derived" \
@@ -37,6 +39,29 @@ if [ -n "${BM_UI_SERVER_LOG:-}" ] && [ -f "$BM_UI_SERVER_LOG" ]; then
 fi
 outcome=$( (grep -E "^Test Case .*(passed|failed|skipped)|\*\* TEST (SUCCEEDED|FAILED) \*\*" "$log" || true) | tail -5 \
   | awk 'BEGIN{ORS="%0A"}{print}')
+# The app's own logs (the extension runtime's log and stderr, javacores) and crash reports, when there are any.
+report_logs() {
+  local container
+  container=$(xcrun simctl get_app_container "$udid" io.github.n09527.bookmania data 2>/dev/null || true)
+  if [ -n "$container" ]; then
+    for f in "$container"/Library/Caches/extensions/vm.previous.log "$container"/Library/Caches/extensions/vm.log \
+             "$container"/Library/Caches/extensions/stderr.log; do
+      [ -s "$f" ] || continue
+      echo "::notice title=App log $(basename "$f")::$(tail -45 "$f" | cut -c1-300 | awk 'BEGIN{ORS="%0A"}{print}')"
+    done
+    for f in "$container"/Library/Caches/extensions/javacore*.txt; do
+      [ -f "$f" ] || continue
+      echo "::warning title=Javacore $(basename "$f")::$( (grep -E '^(1TISIGINFO|1TIDATETIME|1XMCURTHDINFO|3XMTHREADINFO |4XESTACKTRACE)' "$f" || true) | head -40 | cut -c1-300 | awk 'BEGIN{ORS="%0A"}{print}')"
+    done
+  fi
+  local reports
+  reports=$(find ~/Library/Logs/DiagnosticReports -name 'Bookmania*' -newer "$out/started" 2>/dev/null | head -2 || true)
+  for f in $reports; do
+    echo "::error title=Crash report $(basename "$f")::$(python3 -I .github/scripts/ios-crash-summary.py "$f" | head -60 | cut -c1-300 | awk 'BEGIN{ORS="%0A"}{print}')"
+  done
+}
+report_logs
+
 if [ "$status" -eq 0 ]; then
   if grep -q "skipped" <<< "$outcome"; then
     echo "::warning title=UI test $class::skipped%0A${outcome}"

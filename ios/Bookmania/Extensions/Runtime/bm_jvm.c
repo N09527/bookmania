@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #define BRIDGE_CLASS "oneechan/host/embedded/EmbeddedBridge"
 
@@ -64,6 +65,40 @@ typedef struct {
     size_t config_length;
 } start_request;
 
+
+// MARK: The VM's log
+
+static pthread_mutex_t log_lock = PTHREAD_MUTEX_INITIALIZER;
+static FILE *log_file;
+
+void bm_jvm_set_log(const char *path) {
+    pthread_mutex_lock(&log_lock);
+    if (log_file) fclose(log_file);
+    log_file = path ? fopen(path, "a") : NULL;
+    pthread_mutex_unlock(&log_lock);
+}
+
+/// A line of the shim's own, with the time, to the log and stderr.
+static void log_line(const char *format, ...) {
+    char text[1024];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(text, sizeof text, format, args);
+    va_end(args);
+    fprintf(stderr, "bm_jvm: %s\n", text);
+    pthread_mutex_lock(&log_lock);
+    if (log_file) {
+        // localtime (standard C) under the lock: its result is shared.
+        time_t now = time(NULL);
+        char stamp[32] = "";
+        struct tm *parts = localtime(&now);
+        if (parts) strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M:%S", parts);
+        fprintf(log_file, "%s bm_jvm: %s\n", stamp, text);
+        fflush(log_file);
+    }
+    pthread_mutex_unlock(&log_lock);
+}
+
 static void fail(const char *format, ...) {
     va_list args;
     va_start(args, format);
@@ -73,6 +108,7 @@ static void fail(const char *format, ...) {
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&lock);
     va_end(args);
+    log_line("%s", failure);
 }
 
 static uint8_t *copy(const uint8_t *bytes, size_t length) {
@@ -131,6 +167,32 @@ static void JNICALL native_fetch_cancel(JNIEnv *env, jclass cls, jlong id) {
     if (app.fetch_cancel) app.fetch_cancel(app.context, (int64_t)id);
 }
 
+// MARK: The VM's hooks (JNI invocation options vfprintf, exit and abort)
+
+/// The VM's messages (OpenJ9's tty output): to stderr as before, and to the log.
+static jint JNICALL vfprintf_hook(FILE *stream, const char *format, va_list args) {
+    va_list again;
+    va_copy(again, args);
+    jint written = vfprintf(stream, format, args);
+    pthread_mutex_lock(&log_lock);
+    if (log_file) {
+        vfprintf(log_file, format, again);
+        fflush(log_file);
+    }
+    pthread_mutex_unlock(&log_lock);
+    va_end(again);
+    return written;
+}
+
+/// The VM is ending the app's process (System.exit, or a fatal error of the VM).
+static void JNICALL exit_hook(jint code) {
+    log_line("the Java VM ends the process with exit code %d", (int)code);
+}
+
+static void JNICALL abort_hook(void) {
+    log_line("the Java VM aborts the process");
+}
+
 // MARK: The VM's thread
 
 /// The pending exception as text (and cleared), for an error message.
@@ -168,7 +230,7 @@ static void run(JNIEnv *env, work *item) {
     if ((*env)->ExceptionCheck(env)) {
         char text[512];
         describe_exception(env, text, sizeof text);
-        fprintf(stderr, "bm_jvm: call %lld failed: %s\n", (long long)item->id, text);
+        log_line("call %lld failed: %s", (long long)item->id, text);
     }
     if (first) (*env)->DeleteLocalRef(env, first);
     if (second) (*env)->DeleteLocalRef(env, second);
@@ -178,22 +240,30 @@ static void run(JNIEnv *env, work *item) {
 static void *vm_thread(void *argument) {
     start_request *request = argument;
 #if BM_HAS_JVM
-    JavaVMOption *options = calloc((size_t)request->option_count, sizeof(JavaVMOption));
+    // The app's options, then the hooks (standard JNI options, which OpenJ9 supports: VMOPT_VFPRINTF, _EXIT, _ABORT).
+    int count = request->option_count + 3;
+    JavaVMOption *options = calloc((size_t)count, sizeof(JavaVMOption));
     for (int i = 0; i < request->option_count; i++) options[i].optionString = request->options[i];
+    options[request->option_count] = (JavaVMOption){"vfprintf", (void *)vfprintf_hook};
+    options[request->option_count + 1] = (JavaVMOption){"exit", (void *)exit_hook};
+    options[request->option_count + 2] = (JavaVMOption){"abort", (void *)abort_hook};
     JavaVMInitArgs args;
     memset(&args, 0, sizeof args);
     args.version = JNI_VERSION_21;
-    args.nOptions = request->option_count;
+    args.nOptions = count;
     args.options = options;
     args.ignoreUnrecognized = JNI_FALSE;
     JavaVM *vm = NULL;
     JNIEnv *env = NULL;
+    log_line("starting the Java VM (%d options)", request->option_count);
     jint created = JNI_CreateJavaVM(&vm, (void **)&env, &args);
     free(options);
     if (created != JNI_OK || !env) {
+        log_line("JNI_CreateJavaVM failed: %d", (int)created);
         fail("The Java VM did not start (JNI_CreateJavaVM: %d).", (int)created);
         return NULL;
     }
+    log_line("the Java VM started; starting the extension host");
     jclass found = (*env)->FindClass(env, BRIDGE_CLASS);
     if (!found) {
         char text[512];
@@ -238,6 +308,7 @@ static void *vm_thread(void *argument) {
         return NULL;
     }
     (*env)->DeleteLocalRef(env, config);
+    log_line("the extension host started");
 
     pthread_mutex_lock(&lock);
     state = STATE_RUNNING;

@@ -35,6 +35,13 @@ struct ExtensionRuntimeView: View {
                     }
                 }
             }
+            if included {
+                Section {
+                    NavigationLink("The runtime's log") { RuntimeLogView() }
+                } footer: {
+                    Text("extension_runtime_log_help")
+                }
+            }
         }
         .navigationTitle("Extension runtime")
     }
@@ -65,6 +72,30 @@ struct ExtensionRuntimeView: View {
             return String(decoding: json, as: UTF8.self)
         }
         return String(decoding: data, as: UTF8.self)
+    }
+}
+
+/// The runtime's log of its last two starts (ExtensionRuntime.logs), to read or copy when it does not start.
+private struct RuntimeLogView: View {
+    @State private var text = ""
+
+    var body: some View {
+        ScrollView {
+            Text(verbatim: text.isEmpty ? NSLocalizedString("extension_runtime_log_empty", comment: "") : text)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("The runtime's log")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // The older start first. Only the end of a long log is shown.
+            text = ExtensionRuntime.logs.reversed().compactMap { url -> String? in
+                guard let content = try? String(contentsOf: url, encoding: .utf8), !content.isEmpty else { return nil }
+                return "— \(url.lastPathComponent) —\n" + String(content.suffix(20_000))
+            }.joined(separator: "\n")
+        }
     }
 }
 
