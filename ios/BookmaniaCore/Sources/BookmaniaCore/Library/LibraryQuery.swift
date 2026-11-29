@@ -1,8 +1,77 @@
 import Foundation
 
-/// A work as the library and the work page show it: the local folder and what the store knows about it.
+/// A work in the library: of the local source, or of an online source (E-5).
+public enum LibraryWork: Identifiable, Hashable, Sendable {
+    case local(LocalWork)
+    case online(OnlineWork)
+
+    /// Its key in LibraryState.works (a folder name, or OnlineKeys.work).
+    public var id: String {
+        switch self {
+        case let .local(work): return work.id
+        case let .online(work): return work.id
+        }
+    }
+
+    public var title: String {
+        switch self {
+        case let .local(work): return work.title
+        case let .online(work): return work.manga.title
+        }
+    }
+
+    public var author: String? {
+        switch self {
+        case let .local(work): return work.author
+        case let .online(work): return work.manga.author
+        }
+    }
+
+    public var artist: String? {
+        switch self {
+        case let .local(work): return work.artist
+        case let .online(work): return work.manga.artist
+        }
+    }
+
+    public var genres: [String] {
+        switch self {
+        case let .local(work): return work.genres
+        case let .online(work):
+            return (work.manga.genre ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
+    }
+
+    /// Android's numbers (SManga): 0 unknown, 1 ongoing, 2 completed, ...
+    public var status: Int {
+        switch self {
+        case let .local(work): return work.status
+        case let .online(work): return work.manga.status
+        }
+    }
+
+    public var chapterCount: Int {
+        switch self {
+        case let .local(work): return work.chapters.count
+        case let .online(work): return work.chapters.count
+        }
+    }
+
+    public var local: LocalWork? {
+        if case let .local(work) = self { return work }
+        return nil
+    }
+
+    public var online: OnlineWork? {
+        if case let .online(work) = self { return work }
+        return nil
+    }
+}
+
+/// A work as the library and the work page show it: the work and what the store knows about it.
 public struct LibraryEntry: Identifiable, Sendable {
-    public let work: LocalWork
+    public let work: LibraryWork
     public let state: WorkState
     public let unread: Int
     public let readCount: Int
@@ -15,7 +84,7 @@ public struct LibraryEntry: Identifiable, Sendable {
     public let dateFetched: Int64
 
     public var id: String { work.id }
-    public var total: Int { work.chapters.count }
+    public var total: Int { work.chapterCount }
 }
 
 /// The library's sort, filters and display, under Android's preference keys and with its values (LibrarySort,
@@ -142,8 +211,26 @@ public enum LibraryQuery {
             latest = max(latest, chapter.modified.map { Int64($0.timeIntervalSince1970 * 1000) } ?? 0)
             fetched = max(fetched, c.dateFetch)
         }
-        return LibraryEntry(work: work, state: state.works[work.id] ?? WorkState(), unread: unread, readCount: read,
+        return LibraryEntry(work: .local(work), state: state.works[work.id] ?? WorkState(), unread: unread, readCount: read,
                            bookmarks: bookmarks, lastRead: lastRead, latestChapter: latest, dateFetched: fetched)
+    }
+
+    /// An online work: its chapters' states, the newest upload as its latest chapter, and when its chapters were last
+    /// fetched from the source as its fetch date.
+    public static func item(_ work: OnlineWork, _ state: LibraryState) -> LibraryEntry {
+        var unread = 0, read = 0, bookmarks = 0
+        var lastRead: Int64 = 0, latest: Int64 = 0, fetched: Int64 = work.lastUpdate
+        for chapter in work.chapters {
+            let c = state.chapters[work.chapterKey(chapter)] ?? ChapterState()
+            if c.read { read += 1 } else { unread += 1 }
+            if c.bookmark { bookmarks += 1 }
+            lastRead = max(lastRead, c.lastRead ?? 0)
+            latest = max(latest, chapter.dateUpload)
+            fetched = max(fetched, c.dateFetch)
+        }
+        return LibraryEntry(work: .online(work), state: state.works[work.id] ?? WorkState(), unread: unread,
+                            readCount: read, bookmarks: bookmarks, lastRead: lastRead, latestChapter: latest,
+                            dateFetched: fetched)
     }
 
     /// Whether `item` passes the filters and the search (title, author, artist or a genre containing the text).
@@ -196,8 +283,10 @@ public enum LibraryQuery {
 
     /// The library's sections: the works in the library, filtered and sorted, under each of their categories (a work
     /// can be in several); works without a category go to the default category, shown first when it has works.
-    public static func sections(_ works: [LocalWork], _ state: LibraryState, _ o: LibraryOptions) -> [LibrarySection] {
-        let items = works.map { item($0, state) }.filter { $0.state.favorite && matches($0, o) }
+    public static func sections(_ works: [LocalWork], _ state: LibraryState, _ o: LibraryOptions,
+                                online: [OnlineWork] = []) -> [LibrarySection] {
+        let items = (works.map { item($0, state) } + online.map { item($0, state) })
+            .filter { $0.state.favorite && matches($0, o) }
         let categories = state.categories.sorted { ($0.order, $0.id) < ($1.order, $1.id) }
         let known = Set(categories.map(\.id))
         var sections = [LibrarySection]()

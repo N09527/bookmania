@@ -148,7 +148,8 @@ final class SyncService: ObservableObject {
         let preferences = env.preferences
         return LibrarySyncAdapter(store: env.library, preferences: preferences, allPreferences: { preferences.all() },
                                   localRoot: AppPaths.local,
-                                  directory: AppPaths.support.appendingPathComponent("sync", isDirectory: true))
+                                  directory: AppPaths.support.appendingPathComponent("sync", isDirectory: true),
+                                  online: env.online)
     }
 
     private func currentEngines() throws -> Engines {
@@ -272,7 +273,8 @@ final class SyncService: ObservableObject {
     /// The library, the settings and the progress other devices changed (or changed here outside a reader), then the
     /// book files.
     func syncLibrary(files: Bool = true) async {
-        let works = Set(env.library.snapshot.works.filter { $0.value.favorite }.keys.map { SyncIds.localWorkKey($0) })
+        // Local works as "0:<folder>", online ones as "<source id>:<url>" (sync-format.md, section 2).
+        let works = Set(env.library.snapshot.works.filter { $0.value.favorite }.keys.map { SyncIds.syncKey(libraryKey: $0) })
         let done = await withBackgroundTime {
             await self.run { e in try await e.library.syncLibrary(libraryWorks: works) }
         }
@@ -282,7 +284,7 @@ final class SyncService: ObservableObject {
     /// The book files of the local source works in the library.
     func syncFiles() async {
         guard isConfigured, syncsFiles, !(filesOnWiFiOnly && onExpensiveNetwork) else { return }
-        let folders = Set(env.library.snapshot.works.filter { $0.value.favorite }.keys)
+        let folders = Set(env.library.snapshot.works.filter { $0.value.favorite && !OnlineKeys.isOnline($0.key) }.keys)
         let result = await withBackgroundTime {
             await self.run(applying: false) { e in try await e.files.syncFiles(e.adapter, libraryWorks: folders) }
         }
@@ -315,6 +317,20 @@ final class SyncService: ObservableObject {
     func pushAfterReading(_ chapter: LocalChapter) {
         readingWork = nil
         push(Self.work(of: chapter))
+    }
+
+    /// The same for an online work's chapter (E-5).
+    func pullBeforeReading(online work: OnlineWork) async {
+        guard isConfigured else { return }
+        let key = OnlineKeys.syncKey(work.sourceId, work.manga.url)
+        readingWork = key
+        let task = Task { _ = await self.run { e in try await e.library.syncWork(key, push: false) } }
+        await waitAtMost(Self.pullTimeout, for: task)
+    }
+
+    func pushAfterReading(online work: OnlineWork) {
+        readingWork = nil
+        push(OnlineKeys.syncKey(work.sourceId, work.manga.url))
     }
 
     /// The app goes to the background with a reader open: its progress is sent now.

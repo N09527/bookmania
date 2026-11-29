@@ -32,7 +32,7 @@
 "read_duration_info" = "Time in the readers, from the chapters' reading history";
 "ebook_no_image_pages" = "This book has no pages the image reader can show, so it opens as text.";
 "image_book_unreadable" = "The file cannot be read: it is damaged, or not a ZIP / CBZ archive or a folder of images.";
-"backup_help" = "Backups use the Android version's format (.tachibk): the library and its categories, read chapters and bookmarks, the history, the positions in text books and the settings. Book files are not included. Only works of the local source are restored.";
+"backup_help" = "Backups use the Android version's format (.tachibk): the library and its categories, read chapters and bookmarks, the history, the positions in text books and the settings. Book files are not included. Works of online sources are restored too (to read them, install their extension).";
 "backup_restored_works" = "Restored %lld works.";
 "backup_restored_positions" = "Positions in text books: %lld.";
 "backup_restored_settings" = "Settings: %lld.";
@@ -85,3 +85,4 @@
 "online_image_unreadable" = "This image cannot be read.";
 "extension_runtime_log_help" = "The messages of the VM's last two starts. When it does not start, or the app ends after it started, this is what to copy for the developer.";
 "extension_runtime_log_empty" = "Nothing logged yet.";
+"backup_restored_online" = "Restored %lld works of online sources.";

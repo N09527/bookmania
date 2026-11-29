@@ -7,6 +7,14 @@ struct RecentsView: View {
     @EnvironmentObject private var reader: ReaderPresenter
     @State private var mode = 0
     @State private var confirmClear = false
+    /// An online chapter being read.
+    @State private var reading: OnlineChapterTarget?
+
+    struct OnlineChapterTarget: Identifiable {
+        let work: OnlineWork
+        let chapter: SourceChapter
+        var id: String { work.chapterKey(chapter) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -16,6 +24,13 @@ struct RecentsView: View {
             .navigationTitle("Recents")
             .navigationDestination(for: LocalWork.self) { work in
                 WorkView(work: work)
+            }
+            .navigationDestination(for: LibraryWork.self) { work in
+                LibraryWorkView(work: work)
+            }
+            .fullScreenCover(item: $reading) { target in
+                OnlineReaderView(sourceId: target.work.sourceId, sourceName: target.work.sourceName, work: target.work.manga,
+                                 chapter: target.chapter, chapters: target.work.chapters)
             }
             .toolbar {
                 ToolbarItem(placement: .principal) {
@@ -57,7 +72,7 @@ struct RecentsView: View {
                 row(entry, date: entry.state.lastRead.map { Date(timeIntervalSince1970: Double($0) / 1000) }, progress: true)
                     .swipeActions {
                         Button(role: .destructive) {
-                            library.removeFromHistory(entry.chapter)
+                            library.removeFromHistory(entry.chapterId)
                         } label: {
                             Label("Remove from history", systemImage: "trash")
                         }
@@ -86,15 +101,19 @@ struct RecentsView: View {
     private func row(_ entry: LibraryModel.HistoryEntry, date: Date?, progress: Bool) -> some View {
         HStack(spacing: 12) {
             NavigationLink(value: entry.work) {
-                CoverView(work: entry.work).frame(width: 44)
+                LibraryCoverView(work: entry.work).frame(width: 44)
             }
             .buttonStyle(.plain)
             Button {
-                reader.open(entry.chapter)
+                if let chapter = entry.local {
+                    reader.open(chapter)
+                } else if let chapter = entry.online, let work = entry.work.online {
+                    reading = OnlineChapterTarget(work: work, chapter: chapter)
+                }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: entry.work.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                    Text(verbatim: entry.chapter.fileTitle)
+                    Text(verbatim: entry.title)
                         .foregroundStyle(entry.state.read ? Color.secondary : Color.primary)
                         .lineLimit(2)
                     HStack(spacing: 8) {

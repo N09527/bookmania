@@ -2,26 +2,41 @@ import BookmaniaCore
 import SwiftUI
 import UIKit
 
-/// A work of a source (E-4): its details and chapters from the source, and its chapters opened in the online reader.
-/// Not yet in the library (E-5).
+/// A work of a source (E-4, E-5): its details and chapters from the source, added to the library or not, its chapters'
+/// read state and progress, and its chapters opened in the online reader.
 struct OnlineWorkView: View {
-    let source: ExtensionSource
+    let sourceId: String
+    let sourceName: String
+    @EnvironmentObject private var library: LibraryModel
     @State private var work: SourceManga
     @State private var chapters: [SourceChapter] = []
     @State private var loading = false
     @State private var error: String?
     @State private var reading: SourceChapter?
+    @State private var pickCategories = false
+    @State private var confirmRemove = false
 
-    init(source: ExtensionSource, work: SourceManga) {
-        self.source = source
+    init(sourceId: String, sourceName: String, work: SourceManga) {
+        self.sourceId = sourceId
+        self.sourceName = sourceName
         _work = State(initialValue: work)
     }
+
+    private var key: String { OnlineKeys.work(sourceId, work.url) }
+
+    /// The work as it is kept: what the source said last, and the chapters listed then.
+    private var current: OnlineWork {
+        OnlineWork(sourceId: sourceId, sourceName: sourceName, manga: work, chapters: chapters,
+                   lastUpdate: library.onlineWork(key)?.lastUpdate ?? 0)
+    }
+
+    private var inLibrary: Bool { library.workState(key).favorite }
 
     var body: some View {
         List {
             Section {
                 HStack(alignment: .top, spacing: 16) {
-                    SourceCover(sourceId: source.id, url: work.thumbnailUrl).frame(width: 110)
+                    SourceCover(sourceId: sourceId, url: work.thumbnailUrl).frame(width: 110)
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: work.title).font(.headline)
                         if let author = work.author, !author.isEmpty {
@@ -31,9 +46,10 @@ struct OnlineWorkView: View {
                             Text(verbatim: artist).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Text(Self.status(work.status)).font(.caption).foregroundStyle(.secondary)
-                        Text(verbatim: source.name).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: sourceName).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                actions
                 if let description = work.description, !description.isEmpty {
                     Text(verbatim: description).font(.callout)
                 }
@@ -51,22 +67,7 @@ struct OnlineWorkView: View {
                     }
                 }
                 ForEach(chapters) { chapter in
-                    Button {
-                        reading = chapter
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: chapter.name).foregroundStyle(.primary)
-                            HStack(spacing: 8) {
-                                if chapter.dateUpload > 0 {
-                                    Text(Date(timeIntervalSince1970: Double(chapter.dateUpload) / 1000), style: .date)
-                                }
-                                if let scanlator = chapter.scanlator, !scanlator.isEmpty {
-                                    Text(verbatim: scanlator)
-                                }
-                            }
-                            .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
+                    chapterRow(chapter)
                 }
             } header: {
                 Text(String(format: NSLocalizedString("online_chapters_count", comment: ""), chapters.count))
@@ -75,9 +76,105 @@ struct OnlineWorkView: View {
         .navigationTitle(Text(verbatim: work.title))
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
-        .task { if chapters.isEmpty { await load() } }
+        .task {
+            if chapters.isEmpty {
+                // What is kept shows at once; the source is asked again.
+                if let kept = library.onlineWork(key) {
+                    work = work.updated(with: kept.manga)
+                    chapters = kept.chapters
+                }
+                await load()
+            }
+        }
         .fullScreenCover(item: $reading) { chapter in
-            OnlineReaderView(source: source, work: work, chapter: chapter, chapters: chapters)
+            OnlineReaderView(sourceId: sourceId, sourceName: sourceName, work: work, chapter: chapter, chapters: chapters)
+                .environmentObject(library)
+        }
+        .sheet(isPresented: $pickCategories) {
+            CategoryPickerView(work: .online(current), adding: !inLibrary).environmentObject(library)
+        }
+        .confirmationDialog(Text("Remove from library"), isPresented: $confirmRemove) {
+            Button("Remove from library", role: .destructive) { library.removeFromLibrary(.online(current)) }
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 12) {
+            if inLibrary {
+                Button {
+                    confirmRemove = true
+                } label: {
+                    Label("In library", systemImage: "heart.fill")
+                }
+                .buttonStyle(.bordered)
+                if !library.categories.isEmpty {
+                    Button {
+                        pickCategories = true
+                    } label: {
+                        Label("Categories", systemImage: "tag")
+                    }
+                    .buttonStyle(.bordered)
+                }
+            } else {
+                Button {
+                    if library.categories.isEmpty {
+                        library.addToLibrary(.online(current), categories: [])
+                    } else {
+                        pickCategories = true
+                    }
+                } label: {
+                    Label("Add to library", systemImage: "heart")
+                }
+                .buttonStyle(.bordered)
+            }
+            Spacer()
+            if let next = OnlineProgress.next(current, in: library.state) {
+                Button {
+                    reading = next
+                } label: {
+                    Label("Read", systemImage: "play.fill")
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private func chapterRow(_ chapter: SourceChapter) -> some View {
+        let state = library.chapterState(OnlineKeys.chapter(sourceId, chapter.url))
+        return Button {
+            reading = chapter
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: chapter.name).foregroundStyle(state.read ? Color.secondary : Color.primary)
+                HStack(spacing: 8) {
+                    if chapter.dateUpload > 0 {
+                        Text(Date(timeIntervalSince1970: Double(chapter.dateUpload) / 1000), style: .date)
+                    }
+                    if let scanlator = chapter.scanlator, !scanlator.isEmpty {
+                        Text(verbatim: scanlator)
+                    }
+                    if !state.read && state.lastPageRead > 0 {
+                        Text(String(format: NSLocalizedString("Page %lld", comment: ""), state.lastPageRead + 1))
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .swipeActions(edge: .leading) {
+            Button(state.read ? "Mark as unread" : "Mark as read") { setRead(chapter, !state.read) }
+                .tint(.accentColor)
+        }
+    }
+
+    private func setRead(_ chapter: SourceChapter, _ read: Bool) {
+        // Kept, so that the state shows in the library and Recents.
+        AppEnvironment.shared.online.put(current)
+        AppEnvironment.shared.library.updateChapter(OnlineKeys.chapter(sourceId, chapter.url)) { c in
+            c.read = read
+            if !read {
+                c.lastPageRead = 0
+                c.pagesLeft = 0
+            }
         }
     }
 
@@ -86,10 +183,11 @@ struct OnlineWorkView: View {
         defer { loading = false }
         do {
             try await ExtensionRuntime.shared.start()
-            let update = try await ExtensionRuntime.shared.client.mangaUpdate(source.id, manga: work)
+            let update = try await ExtensionRuntime.shared.client.mangaUpdate(sourceId, manga: work, chapters: chapters)
             work = work.updated(with: update.manga)
             chapters = update.chapters
             error = nil
+            library.sourceUpdated(current)
         } catch {
             self.error = ExtensionsModel.describe(error)
         }
@@ -109,9 +207,11 @@ struct OnlineWorkView: View {
 }
 
 /// A chapter of a source, page by page (E-4): the source lists its pages, and the host downloads each image with the
-/// source's client. Pages turn by swiping or tapping the sides; Next chapter at the end.
+/// source's client. Pages turn by swiping; Next chapter at the end. The page read is kept as for local chapters (E-5):
+/// the chapter opens again where it was left, and is read at its last page.
 struct OnlineReaderView: View {
-    let source: ExtensionSource
+    let sourceId: String
+    let sourceName: String
     let work: SourceManga
     let chapters: [SourceChapter]
     @State private var chapter: SourceChapter
@@ -121,8 +221,9 @@ struct OnlineReaderView: View {
     @State private var showsControls = true
     @Environment(\.dismiss) private var dismiss
 
-    init(source: ExtensionSource, work: SourceManga, chapter: SourceChapter, chapters: [SourceChapter]) {
-        self.source = source
+    init(sourceId: String, sourceName: String, work: SourceManga, chapter: SourceChapter, chapters: [SourceChapter]) {
+        self.sourceId = sourceId
+        self.sourceName = sourceName
         self.work = work
         self.chapters = chapters
         _chapter = State(initialValue: chapter)
@@ -132,6 +233,11 @@ struct OnlineReaderView: View {
     private var nextChapter: SourceChapter? {
         guard let position = chapters.firstIndex(of: chapter), position > 0 else { return nil }
         return chapters[position - 1]
+    }
+
+    private var kept: OnlineWork {
+        OnlineWork(sourceId: sourceId, sourceName: sourceName, manga: work, chapters: chapters,
+                   lastUpdate: AppEnvironment.shared.online.work(OnlineKeys.work(sourceId, work.url))?.lastUpdate ?? 0)
     }
 
     var body: some View {
@@ -148,7 +254,7 @@ struct OnlineReaderView: View {
             } else {
                 TabView(selection: $index) {
                     ForEach(pages) { page in
-                        OnlinePageView(sourceId: source.id, page: page)
+                        OnlinePageView(sourceId: sourceId, page: page)
                             .tag(page.index)
                     }
                     if nextChapter != nil {
@@ -167,6 +273,7 @@ struct OnlineReaderView: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .onTapGesture { showsControls.toggle() }
+                .onChange(of: index) { _, page in save(page) }
             }
             if showsControls {
                 VStack {
@@ -200,7 +307,12 @@ struct OnlineReaderView: View {
             }
         }
         .statusBarHidden(!showsControls)
-        .task { await load() }
+        .task {
+            // The other devices' progress first (at most 5 seconds), as for local chapters.
+            await SyncService.shared.pullBeforeReading(online: kept)
+            await load()
+        }
+        .onDisappear { SyncService.shared.pushAfterReading(online: kept) }
     }
 
     private func load() async {
@@ -209,14 +321,28 @@ struct OnlineReaderView: View {
         error = nil
         do {
             try await ExtensionRuntime.shared.start()
-            let list = try await ExtensionRuntime.shared.client.pages(source.id, chapter: chapter)
+            let list = try await ExtensionRuntime.shared.client.pages(sourceId, chapter: chapter)
             if list.isEmpty {
                 error = NSLocalizedString("online_no_pages", comment: "")
             }
+            // Where the chapter was left, unless it was read to the end.
+            let state = AppEnvironment.shared.library.chapter(OnlineKeys.chapter(sourceId, chapter.url))
+            let start = state.read ? 0 : min(state.lastPageRead, max(0, list.count - 1))
             pages = list
+            index = start
+            save(start)
         } catch {
             self.error = ExtensionsModel.describe(error)
         }
+    }
+
+    /// The page shown, as the chapter's progress; the work is kept (for Recents) with it.
+    private func save(_ page: Int) {
+        guard !pages.isEmpty, page < pages.count else { return }
+        let env = AppEnvironment.shared
+        env.online.put(kept)
+        OnlineProgress.save(env.library, chapterKey: OnlineKeys.chapter(sourceId, chapter.url), page: page,
+                            pageCount: pages.count, now: nowMillis(), incognito: env.readerPreferences.incognitoMode)
     }
 }
 

@@ -20,6 +20,9 @@ struct LibraryView: View {
                 .navigationDestination(for: LocalWork.self) { work in
                     WorkView(work: work)
                 }
+                .navigationDestination(for: LibraryWork.self) { work in
+                    LibraryWorkView(work: work)
+                }
                 .searchable(text: $search, prompt: Text("Search the library"))
                 .toolbar {
                     ToolbarItemGroup(placement: .primaryAction) {
@@ -37,6 +40,7 @@ struct LibraryView: View {
                             }
                             Button {
                                 library.refresh()
+                                Task { await library.updateOnlineWorks() }
                             } label: {
                                 Label("Refresh", systemImage: "arrow.clockwise")
                             }
@@ -45,7 +49,10 @@ struct LibraryView: View {
                         }
                     }
                 }
-                .refreshable { library.refresh() }
+                .refreshable {
+                    library.refresh()
+                    await library.updateOnlineWorks()
+                }
                 .sheet(isPresented: $showOptions) {
                     LibraryOptionsView().environmentObject(library)
                 }
@@ -289,7 +296,7 @@ struct CategoriesView: View {
 
 /// Which categories a work is in (shown when adding it to the library, and from the work page).
 struct CategoryPickerView: View {
-    let work: LocalWork
+    let work: LibraryWork
     let adding: Bool
     @EnvironmentObject private var library: LibraryModel
     @Environment(\.dismiss) private var dismiss
@@ -323,5 +330,23 @@ struct CategoryPickerView: View {
             .onAppear { selected = Set(library.workState(work.id).categoryIds) }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// A work of the library or of Recents: its page, the local work's or the online work's.
+struct LibraryWorkView: View {
+    let work: LibraryWork
+
+    var body: some View {
+        switch work {
+        case let .local(local):
+            WorkView(work: local)
+        case let .online(online):
+            // A work another device synced has no source name until its source is asked: the installed source's.
+            OnlineWorkView(sourceId: online.sourceId, sourceName: online.sourceName.isEmpty
+                               ? ExtensionsModel.shared.sources.first(where: { $0.id == online.sourceId })?.name ?? ""
+                               : online.sourceName,
+                           work: online.manga)
+        }
     }
 }

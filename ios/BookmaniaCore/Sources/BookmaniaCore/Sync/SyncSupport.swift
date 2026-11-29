@@ -14,6 +14,20 @@ public enum SyncIds {
         workKey.hasPrefix("\(localSource):") ? String(workKey.dropFirst("\(localSource):".count)) : nil
     }
 
+    /// The sync key of a work's key in LibraryState: an online work's (OnlineKeys.work) is "<source id>:<url>", a
+    /// local work's (its folder) "0:<folder>".
+    public static func syncKey(libraryKey key: String) -> String {
+        if let (source, url) = OnlineKeys.parseWork(key) { return OnlineKeys.syncKey(source, url) }
+        return localWorkKey(key)
+    }
+
+    /// The key in LibraryState of a work's sync key, or nil when it is neither a local nor an online source's.
+    public static func libraryKey(syncKey key: String) -> String? {
+        if let folder = localFolder(key) { return folder }
+        if let (source, url) = OnlineKeys.parseSyncKey(key) { return OnlineKeys.work(source, url) }
+        return nil
+    }
+
     /// The progress file of a work: the SHA-1 of the work key's UTF-8 bytes, in lower-case hex.
     public static func progressFileName(_ workKey: String) -> String {
         SHA1.hash(Array(workKey.utf8)).map { String(format: "%02x", $0) }.joined() + ".json"

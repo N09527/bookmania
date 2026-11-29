@@ -1,4 +1,5 @@
 import BookmaniaCore
+import CryptoKit
 import SwiftUI
 import UIKit
 
@@ -98,7 +99,7 @@ struct SourceBrowseView: View {
             LazyVGrid(columns: columns, spacing: 16) {
                 ForEach(model.works) { work in
                     NavigationLink {
-                        OnlineWorkView(source: model.source, work: work)
+                        OnlineWorkView(sourceId: model.source.id, sourceName: model.source.name, work: work)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             SourceCover(sourceId: model.source.id, url: work.thumbnailUrl)
@@ -165,13 +166,20 @@ struct SourceBrowseView: View {
 }
 
 /// A work's cover from its source: downloaded by the host with the source's client (the headers some sites require),
-/// kept in memory while the app runs.
+/// kept in memory while the app runs and in the caches folder, so that the library shows it without the runtime.
+/// When it is not kept and the runtime is not running, the placeholder shows.
 struct SourceCover: View {
     let sourceId: String
     let url: String?
     @State private var image: UIImage?
 
     private static let cache = NSCache<NSString, UIImage>()
+
+    private static func file(_ key: String) -> URL {
+        let name = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        return FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("online-covers", isDirectory: true).appendingPathComponent(name)
+    }
 
     var body: some View {
         ZStack {
@@ -186,18 +194,32 @@ struct SourceCover: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .task(id: url) {
             guard let url, !url.isEmpty else { return }
-            let key = "\(sourceId) \(url)" as NSString
-            if let cached = Self.cache.object(forKey: key) {
+            let key = "\(sourceId) \(url)"
+            if let cached = Self.cache.object(forKey: key as NSString) {
                 image = cached
                 return
             }
-            guard let file = try? await ExtensionRuntime.shared.client.fetchCover(sourceId, url: url) else { return }
+            let disk = Self.file(key)
+            if let loaded = await Task.detached(priority: .utility, operation: { () -> UIImage? in
+                (try? Data(contentsOf: disk)).flatMap(UIImage.init(data:))
+            }).value {
+                Self.cache.setObject(loaded, forKey: key as NSString)
+                image = loaded
+                return
+            }
+            guard ExtensionRuntime.shared.isRunning,
+                  let file = try? await ExtensionRuntime.shared.client.fetchCover(sourceId, url: url) else { return }
             let loaded = await Task.detached(priority: .utility) { () -> UIImage? in
                 defer { try? FileManager.default.removeItem(atPath: file.path) }
-                return UIImage(contentsOfFile: file.path)
+                guard let data = try? Data(contentsOf: URL(fileURLWithPath: file.path)), let image = UIImage(data: data) else {
+                    return nil
+                }
+                try? FileManager.default.createDirectory(at: disk.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? data.write(to: disk, options: .atomic)
+                return image
             }.value
             if let loaded {
-                Self.cache.setObject(loaded, forKey: key)
+                Self.cache.setObject(loaded, forKey: key as NSString)
                 image = loaded
             }
         }

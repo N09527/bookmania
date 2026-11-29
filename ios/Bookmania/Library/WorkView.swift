@@ -74,10 +74,10 @@ struct WorkView: View {
             }
         }
         .sheet(isPresented: $pickCategories) {
-            CategoryPickerView(work: current, adding: addingWithCategories).environmentObject(library)
+            CategoryPickerView(work: .local(current), adding: addingWithCategories).environmentObject(library)
         }
         .confirmationDialog(Text("Remove from library"), isPresented: $confirmRemove) {
-            Button("Remove from library", role: .destructive) { library.removeFromLibrary(current) }
+            Button("Remove from library", role: .destructive) { library.removeFromLibrary(.local(current)) }
         }
     }
 
@@ -115,7 +115,7 @@ struct WorkView: View {
             } else {
                 Button {
                     if library.categories.isEmpty {
-                        library.addToLibrary(current, categories: [])
+                        library.addToLibrary(.local(current), categories: [])
                     } else {
                         addingWithCategories = true
                         pickCategories = true

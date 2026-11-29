@@ -65,7 +65,8 @@ struct BackupView: View {
     private func createBackup() {
         let env = AppEnvironment.shared
         env.library.flush()
-        let backup = BackupMapper.backup(works: library.works, state: env.library.snapshot, preferences: env.preferences.all())
+        let backup = BackupMapper.backup(works: library.works, state: env.library.snapshot, preferences: env.preferences.all(),
+                                         online: env.online.works)
         document = BackupDocument(data: Data(backup.write()))
         fileName = BackupMapper.fileName()
         exporting = true
@@ -80,11 +81,12 @@ struct BackupView: View {
             let env = AppEnvironment.shared
             var result = BackupMapper.RestoreResult()
             env.library.update { state in
-                result = BackupMapper.restore(backup, into: &state, preferences: env.preferences)
+                result = BackupMapper.restore(backup, into: &state, preferences: env.preferences, online: env.online)
             }
             env.library.flush()
             library.refresh()
             var lines = [String(format: NSLocalizedString("backup_restored_works", comment: ""), result.works)]
+            if result.online > 0 { lines.append(String(format: NSLocalizedString("backup_restored_online", comment: ""), result.online)) }
             if result.positions > 0 { lines.append(String(format: NSLocalizedString("backup_restored_positions", comment: ""), result.positions)) }
             if result.preferences > 0 { lines.append(String(format: NSLocalizedString("backup_restored_settings", comment: ""), result.preferences)) }
             if result.skipped > 0 { lines.append(String(format: NSLocalizedString("backup_skipped_sources", comment: ""), result.skipped)) }

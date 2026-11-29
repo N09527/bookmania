@@ -34,7 +34,7 @@ struct WorkGridCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             ZStack(alignment: .topLeading) {
-                CoverView(work: item.work)
+                LibraryCoverView(work: item.work)
                 if layout == 1 {
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
@@ -68,7 +68,7 @@ struct WorkListCell: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            CoverView(work: item.work).frame(width: 44)
+            LibraryCoverView(work: item.work).frame(width: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.work.title).lineLimit(2)
                 if let author = item.work.author {
@@ -79,5 +79,19 @@ struct WorkListCell: View {
             UnreadBadge(unread: item.unread, style: badge)
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// The cover of a library work: the local work's, or the online work's from its source (kept on the device).
+struct LibraryCoverView: View {
+    let work: LibraryWork
+
+    var body: some View {
+        switch work {
+        case let .local(local):
+            CoverView(work: local)
+        case let .online(online):
+            SourceCover(sourceId: online.sourceId, url: online.manga.thumbnailUrl)
+        }
     }
 }

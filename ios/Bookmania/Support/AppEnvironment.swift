@@ -35,6 +35,8 @@ final class AppEnvironment: @unchecked Sendable {
     let library: LibraryStore
     /// Character counts of text books, per file version (not backed up).
     let ebookInfo: EbookInfoCache
+    /// The online works in the library or read (E-5): what their sources said about them.
+    let online: OnlineLibrary
 
     private init() {
         settingsStore = EbookSettingsStore(preferences)
@@ -42,7 +44,11 @@ final class AppEnvironment: @unchecked Sendable {
         readerPreferences = ReaderPreferences(preferences)
         library = LibraryStore(file: AppPaths.support.appendingPathComponent("library.json"))
         ebookInfo = EbookInfoCache(file: AppPaths.support.appendingPathComponent("ebook-info.json"))
+        online = OnlineLibrary(file: AppPaths.support.appendingPathComponent("online-library.json"))
         library.onChange = {
+            DispatchQueue.main.async { NotificationCenter.default.post(name: .libraryChanged, object: nil) }
+        }
+        online.onChange = {
             DispatchQueue.main.async { NotificationCenter.default.post(name: .libraryChanged, object: nil) }
         }
     }

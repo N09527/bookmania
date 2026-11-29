@@ -9,6 +9,9 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
     private let allPreferences: () -> [String: String]
     private let localRoot: URL
     private let directory: URL
+    /// The online works (E-5): their chapters, for their progress; works another device has and this one does not get
+    /// a placeholder (the url as title) until their source is asked.
+    private let online: OnlineLibrary?
     private let lock = NSLock()
     private var cachedBaseline: Sync.Baseline?
 
@@ -16,12 +19,24 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
     ///   - allPreferences: every stored preference (key → text), as UserDefaults has them.
     ///   - localRoot: the local source folder (Documents/local).
     ///   - directory: where the baselines are kept.
-    public init(store: LibraryStore, preferences: PreferenceStore, allPreferences: @escaping () -> [String: String], localRoot: URL, directory: URL) {
+    public init(store: LibraryStore, preferences: PreferenceStore, allPreferences: @escaping () -> [String: String], localRoot: URL,
+                directory: URL, online: OnlineLibrary? = nil) {
         self.store = store
         self.preferences = preferences
         self.allPreferences = allPreferences
         self.localRoot = localRoot
         self.directory = directory
+        self.online = online
+    }
+
+    /// The online work of a sync key, kept or as a placeholder (when `create`).
+    private func onlineWork(_ key: String, create: Bool) -> OnlineWork? {
+        guard let online, let (source, url) = OnlineKeys.parseSyncKey(key) else { return nil }
+        if let work = online.work(OnlineKeys.work(source, url)) { return work }
+        guard create else { return nil }
+        let placeholder = OnlineWork(sourceId: source, sourceName: "", manga: SourceManga(url: url, title: url))
+        online.put(placeholder)
+        return placeholder
     }
 
     /// The settings that are synced, with their type: the backups' set, without incognito mode (a choice for one
@@ -43,15 +58,17 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
         let state = store.snapshot
         let names = Dictionary(state.categories.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
         var works: [String: Sync.WorkValue] = [:]
-        for (folder, w) in state.works {
-            works[SyncIds.localWorkKey(folder)] = Sync.WorkValue(
+        for (key, w) in state.works {
+            // Online works only with the online library (else they are not this adapter's).
+            if OnlineKeys.isOnline(key) && online == nil { continue }
+            works[SyncIds.syncKey(libraryKey: key)] = Sync.WorkValue(
                 favorite: w.favorite, added: w.dateAdded, categories: w.categoryIds.compactMap { names[$0] }.sorted(),
                 chapterFlags: w.chapterFlags, viewerFlags: w.viewerFlags
             )
         }
         // A work of the last sync this store no longer has (all its values were reset) reads as not in the library.
         for key in loadBaseline().library.works.keys where works[key] == nil {
-            if Self.folder(key) != nil { works[key] = Sync.WorkValue() }
+            if Self.folder(key) != nil || (online != nil && OnlineKeys.parseSyncKey(key) != nil) { works[key] = Sync.WorkValue() }
         }
         var categories: [String: Sync.CategoryValue] = [:]
         for c in state.categories { categories[c.name] = Sync.CategoryValue(order: c.order, flags: c.flags) }
@@ -90,8 +107,9 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
             }
             let idByName = Dictionary(state.categories.map { ($0.name, $0.id) }, uniquingKeysWith: { a, _ in a })
             for (key, v) in changes.works {
-                // Online works need their source (the extension stages); they stay in the baseline until then.
-                guard let folder = Self.folder(key) else { continue }
+                // Online works need the online library; without it they stay in the baseline.
+                guard let folder = SyncIds.libraryKey(syncKey: key), Self.folder(key) != nil || online != nil else { continue }
+                if Self.folder(key) == nil { _ = onlineWork(key, create: true) }
                 var w = state.works[folder] ?? WorkState()
                 w.favorite = v.favorite
                 w.dateAdded = v.added
@@ -113,6 +131,17 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
     // MARK: Progress
 
     public func progressSnapshot(_ work: String) -> Sync.ProgressSnapshot {
+        if let kept = onlineWork(work, create: false) {
+            // An online work's chapters by their url (sync-format.md, section 2), with any state.
+            var chapters: [String: Sync.ChapterValue] = [:]
+            let state = store.snapshot
+            for chapter in kept.chapters {
+                guard let c = state.chapters[kept.chapterKey(chapter)] else { continue }
+                chapters[chapter.url] = Sync.ChapterValue(read: c.read, page: c.lastPageRead, left: c.pagesLeft, bookmark: c.bookmark,
+                                                          locator: nil, lastRead: c.lastRead ?? 0, duration: c.readDuration)
+            }
+            return Sync.ProgressSnapshot(chapters: chapters)
+        }
         guard let folder = Self.folder(work) else { return Sync.ProgressSnapshot() }
         let prefix = folder + "/"
         var chapters: [String: Sync.ChapterValue] = [:]
@@ -127,6 +156,9 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
     }
 
     public func applyProgress(_ work: String, _ changes: Sync.ProgressChanges) -> Set<String> {
+        if Self.folder(work) == nil, var kept = onlineWork(work, create: true) {
+            return applyOnlineProgress(&kept, changes)
+        }
         guard let folder = Self.folder(work) else { return [] }
         var ids = Set<String>()
         store.update { state in
@@ -152,6 +184,41 @@ public final class LibrarySyncAdapter: SyncAdapter, SyncFileAccess, @unchecked S
                         c.position = nil
                         ids.insert("\(key)|position")
                     }
+                }
+                if let h = change.history {
+                    if h.lastRead > 0 { c.lastRead = h.lastRead }
+                    c.readDuration = h.duration
+                }
+                state.chapters[key] = c
+            }
+        }
+        return ids
+    }
+
+    /// An online work's progress from the sync: its chapters by url. A chapter the work does not list yet (its source
+    /// was not asked here) is added to it, by its url, so that its state syncs back.
+    private func applyOnlineProgress(_ work: inout OnlineWork, _ changes: Sync.ProgressChanges) -> Set<String> {
+        var ids = Set<String>()
+        let known = Set(work.chapters.map(\.url))
+        let added = changes.chapters.keys.filter { !known.contains($0) }.sorted()
+        if !added.isEmpty {
+            work.chapters += added.map { SourceChapter(url: $0, name: $0) }
+            online?.put(work)
+        }
+        let source = work.sourceId
+        store.update { state in
+            for (url, change) in changes.chapters {
+                let key = OnlineKeys.chapter(source, url)
+                var c = state.chapters[key] ?? ChapterState()
+                if let p = change.progress {
+                    c.read = p.read
+                    c.lastPageRead = p.page
+                    c.pagesLeft = p.left
+                    ids.insert("\(url)|progress")
+                }
+                if let b = change.bookmark {
+                    c.bookmark = b
+                    ids.insert("\(url)|bookmark")
                 }
                 if let h = change.history {
                     if h.lastRead > 0 { c.lastRead = h.lastRead }

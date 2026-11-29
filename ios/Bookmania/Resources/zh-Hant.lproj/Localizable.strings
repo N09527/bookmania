@@ -230,7 +230,7 @@
 "Open as images" = "以圖片模式開啟";
 "Create backup" = "建立備份";
 "Restore backup" = "還原備份";
-"backup_help" = "備份使用 Android 版的格式（.tachibk）：書櫃與分類、章節的已讀與書籤、閱讀記錄、文字書的閱讀位置與設定。書檔本身不在備份裡。還原時只會還原本機來源的作品。";
+"backup_help" = "備份使用 Android 版的格式（.tachibk）：書櫃與分類、章節的已讀與書籤、閱讀記錄、文字書的閱讀位置與設定。書檔本身不在備份裡。線上來源的作品也會還原（要閱讀時，需安裝它的擴充套件）。";
 "backup_restored_works" = "已還原 %lld 部作品。";
 "backup_restored_positions" = "文字書的閱讀位置：%lld 個。";
 "backup_restored_settings" = "設定：%lld 項。";
@@ -347,3 +347,4 @@
 "The runtime's log" = "執行環境的記錄";
 "extension_runtime_log_help" = "虛擬機最近兩次啟動的訊息。無法啟動或啟動後 App 結束時，可以把這裡的內容複製給開發者。";
 "extension_runtime_log_empty" = "還沒有記錄。";
+"backup_restored_online" = "已還原 %lld 部線上來源的作品。";
