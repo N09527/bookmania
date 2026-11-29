@@ -68,9 +68,10 @@ UI_TEST_SUMMARY_PLACEHOLDER
 
 ### 3.1 這裡（Linux）的單元測試【已查證】
 
-- iOS 核心（BookmaniaCore）：`swift test`，**164 個測試全部通過**（2026-11-29）。這次新增的包括：
+- iOS 核心（BookmaniaCore）：`swift test`，**170 個測試全部通過**（2026-11-29）。這次新增的包括：
   - 擴充協定與來源呼叫對照執行環境的範例 JSON（`contract/fixtures`），包括來源設定；
-  - 線上作品的書櫃、進度、備份、同步（`OnlineLibraryTests`、`OnlineSyncTests`）。
+  - 線上作品的書櫃、進度、備份、同步（`OnlineLibraryTests`、`OnlineSyncTests`）；
+  - Cloudflare 驗證的判定、cookie 與重送的標頭（`CloudflareChallengeTests`）。
 - Android：`./gradlew :app:testBookmaniaDebugUnitTest :core:sync:test :core:ebook:test`，app 77 個、core:ebook 41 個、core:sync 30 個測試，沒有失敗（core:sync 有 1 個需要真實 WebDAV 伺服器的測試照設計略過）；看過 JUnit 的結果檔（2026-11-29 06:09 UTC）。Android 同步的變更沒有專門的單元測試，只確認了編譯與上述測試。
 
 ### 3.2 與 Android 互通的備份【已查證】
@@ -79,7 +80,7 @@ UI_TEST_SUMMARY_PLACEHOLDER
 
 - **iOS 寫、Android 讀**：iOS 的 BackupMapper 寫出 `core/ebook/src/test/resources/fixtures/backup/ios-online-backup.tachibk`（一部線上作品，來源 id 是負數、兩個章節、書籤、讀到的頁數、閱讀記錄、分類）。Android 的 `IosBackupInteropTest` 用 App 本身的 ProtoBuf 解讀程式讀它，逐項核對。
 - **Android 寫、iOS 讀**：`android-online-backup.tachibk` 由 Android 的程式寫出；iOS 的核心測試把它還原到書櫃，逐項核對作品、章節順序、各章節的狀態與閱讀記錄。
-- 執行結果：Android `IosBackupInteropTest` 4 個測試全部通過（JUnit 結果檔，2026-11-29 06:02 UTC）；iOS 的對應測試在上面的 164 個之中。
+- 執行結果：Android `IosBackupInteropTest` 4 個測試全部通過（JUnit 結果檔，2026-11-29 06:02 UTC）；iOS 的對應測試在上面的 170 個之中。
 - 這是程式層級的互通。Android 的測試只驗證「讀得出來」，沒有跑 Android 的還原流程寫進資料庫；在兩台裝置之間實際搬移備份檔也還沒有做過。
 
 ### 3.3 桌面版擴充主機的端對端測試【已查證】
@@ -107,12 +108,13 @@ UI 測試的步驟（`ios/BookmaniaUITests/ExtensionsUITests.swift`）：加入�
 
 | 項目 | 數值 | 來源 |
 |---|---|---|
-| 虛擬機套件的建置時間 | 69 分鐘（macos-26，3 個 CPU、7 GB 記憶體）；之後只在執行環境或 Xcode 的版本改變時重建 | 2026-11-28，提交 `41b7d3d` 的 ios-jvm 工作【已查證】 |
-| 套件大小 | 172 MB：jre 93 MB、擴充主機 51 MB、靜態程式庫 28 MB（模擬器與裝置兩份）、授權 224 KB | 同上【已查證】 |
+| 虛擬機套件的建置時間 | 69 分鐘（工作分支，2026-11-28，提交 `41b7d3d`）；44 分鐘（`main`，2026-11-29，提交 `85b8181`）。macos-26 執行器；之後只在執行環境或 Xcode 的版本改變時重建 | 兩次 ios-jvm 工作【已查證】 |
+| 套件大小 | `main` 的建置：181 MB（jre 102 MB、擴充主機 51 MB、靜態程式庫 28 MB（模擬器與裝置兩份）、授權 224 KB）；工作分支的建置記為 172 MB（jre 93 MB）。兩次都是工作流程的 `du` 輸出，差異的原因沒有查 | 同上【已查證】 |
 | IPA 大小 | 83,763,252 位元組（約 80 MiB）；1.3.0 不含執行環境時是 1,477,516 位元組 | 提交 `4005889` 的 App 建置；1.3.0 的發布檔【已查證】 |
-| 接口測試：主機就緒 | 2.07～4.70 秒（多次） | 提交 `2aad5c9`、`08f856b`、`826a36d`【已查證】 |
+| 接口測試：主機就緒 | 2.07～4.70 秒（多次） | 提交 `2aad5c9`、`08f856b`、`826a36d`、`4ca5c83`【已查證】 |
 | 接口測試：`host.hello` 回應 | 0.11～0.24 秒 | 同上【已查證】 |
-| 接口測試：記憶體（phys_footprint） | 啟動前 9 MB，主機就緒後 52～53 MB，回應後 54～56 MB | 同上【已查證】 |
+| 接口測試：記憶體（phys_footprint） | 啟動前 9 MB，主機就緒後 52～56 MB，回應後 54～58 MB | 同上【已查證】 |
+| App 內啟動（UI 測試，「擴充執行環境」畫面） | 11.8 秒；另一次（擴充畫面）主機在 15 秒後就緒（虛擬機 1 秒、主機 14 秒，依 App 的記錄） | 提交 `4ca5c83`【已查證】 |
 
 模擬器跑在 Mac 的 Apple Silicon 上，速度與記憶體都不能代表 iPhone／iPad【推論】。Oneechan 作者在 M4 Pro 模擬器上量到 App 開機後 322 MB、測試流程峰值 660 MB（設計說明 1.2 節），那包含擴充的實際使用，比這裡只啟動主機多。
 
