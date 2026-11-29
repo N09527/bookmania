@@ -46,17 +46,26 @@ final class ExtensionsModel: ObservableObject {
     /// Starts the runtime (once) and loads the lists.
     func load() async {
         guard state != .notIncluded else { return }
-        if state != .ready {
-            state = .starting
-            do {
-                try await runtime.start()
-                state = .ready
-            } catch {
-                state = .failed(error.localizedDescription)
-                return
-            }
+        do {
+            try await ready()
+        } catch {
+            return
         }
         await reload()
+    }
+
+    /// The runtime, started. It can still be starting when the user acts (it takes seconds in the interpreter, more
+    /// on a device): every action waits for it, as the host answers only once it runs.
+    private func ready() async throws {
+        if state == .ready { return }
+        state = .starting
+        do {
+            try await runtime.start()
+            state = .ready
+        } catch {
+            state = .failed(error.localizedDescription)
+            throw error
+        }
     }
 
     /// The lists again, from the host.
@@ -94,6 +103,7 @@ final class ExtensionsModel: ObservableObject {
         let address = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !address.isEmpty else { return false }
         do {
+            try await ready()
             _ = try await client.addRepo(address)
             _ = try await client.refreshRepos()
             await reload()
@@ -114,9 +124,9 @@ final class ExtensionsModel: ObservableObject {
 
     /// Downloads every repo's index again; names the repos that could not be read.
     func refresh() async {
-        guard state == .ready else { return }
         busy = true
         do {
+            try await ready()
             let result = try await client.refreshRepos()
             if !result.failedRepos.isEmpty {
                 message = String(format: NSLocalizedString("extensions_repos_failed", comment: ""),
@@ -134,6 +144,7 @@ final class ExtensionsModel: ObservableObject {
     func install(_ offer: AvailableExtension) async {
         progress[offer.pkgName] = ExtensionProgress(jobId: "", pkgName: offer.pkgName, phase: .queued)
         do {
+            try await ready()
             _ = try await client.install(offer.pkgName, repoIndexUrl: offer.repoIndexUrl)
         } catch {
             progress[offer.pkgName] = nil
@@ -144,6 +155,7 @@ final class ExtensionsModel: ObservableObject {
     func update(_ installed: InstalledExtension) async {
         progress[installed.pkgName] = ExtensionProgress(jobId: "", pkgName: installed.pkgName, phase: .queued)
         do {
+            try await ready()
             _ = try await client.update(installed.pkgName)
         } catch {
             progress[installed.pkgName] = nil
@@ -165,6 +177,7 @@ final class ExtensionsModel: ObservableObject {
 
     private func perform(_ action: @escaping () async throws -> Void) async {
         do {
+            try await ready()
             try await action()
         } catch {
             message = Self.describe(error)
